@@ -1,0 +1,164 @@
+/* ============================================================
+   extra.css – tabelas, filtros e a tela "Novo chamado"
+   (carregado depois de style.css; usa as mesmas variáveis de cor)
+   ============================================================ */
+
+/* ---- Tabelas (chamados / usuários) ---- */
+.scroll { overflow-x: auto; margin: 0 -6px; padding: 0 6px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; padding: 10px 12px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); border-bottom: 2px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 14px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tbody tr { animation: rise .45s var(--ease) both; transition: background .2s; }
+.tbl tbody tr:nth-child(2) { animation-delay: .04s; } .tbl tbody tr:nth-child(3) { animation-delay: .08s; }
+.tbl tbody tr:nth-child(4) { animation-delay: .12s; } .tbl tbody tr:nth-child(5) { animation-delay: .16s; }
+.tbl tbody tr:nth-child(n+6) { animation-delay: .2s; }
+.tbl tbody tr:hover { background: var(--tint); }
+.tbl td b { font-weight: 700; }
+.tbl td:nth-child(3) { min-width: 230px; }
+.tbl .acoes { white-space: nowrap; text-align: right; }
+.tbl .acoes > * { margin-left: 6px; vertical-align: middle; }
+.tbl .acoes form { display: inline-block; }
+.setor-tag { display: inline-block; padding: 3px 10px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+
+/* ---- Chips de prioridade ---- */
+.chip.u-alta  { background: var(--danger-bg); color: var(--danger); }
+.chip.u-media { background: var(--amber-bg);  color: var(--amber); }
+.chip.u-baixa { background: var(--ok-bg);     color: var(--ok); }
+.chip.u-alta::before, .chip.u-media::before, .chip.u-baixa::before { animation: none; }
+
+/* ---- Filtros do admin ---- */
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.filtros .field { margin: 0; min-width: 150px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.sec-head h2 { margin: 0; }
+.btn-link { display: inline-flex; text-decoration: none; }
+.msg small .papel { opacity: .7; }
+.vazio { color: var(--mute); text-align: center; padding: 26px 10px; }
+.notif-badge { display:inline-grid; place-items:center; min-width:19px; height:19px; margin-left:4px; padding:0 5px; border-radius:99px; background:#dc3545; color:#fff; font-size:11px; font-weight:700; }
+
+/* ============================================================
+   TELA "NOVO CHAMADO"
+   ============================================================ */
+.novo { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+.novo > .card { margin: 0; }
+.novo form.card { padding: 28px; }
+
+/* Cada bloco do formulário vira uma "etapa" numerada */
+.etapa { margin-bottom: 26px; }
+.etapa > .rotulo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font: 700 15px "Sora", sans-serif; }
+.etapa > .rotulo span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 13px; }
+.etapa > .rotulo small { margin-left: auto; font: 500 12px "Public Sans", sans-serif; color: var(--mute); }
+
+/* Opções clicáveis (setor, categoria, prioridade) */
+.choices { display: grid; gap: 10px; }
+.choices.setores { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.choices.cats { grid-template-columns: repeat(4, 1fr); }
+.choices.prio { grid-template-columns: repeat(3, 1fr); }
+.choice { position: relative; display: block; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.choice .box {
+  display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 13px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface);
+  transition: transform .2s var(--ease), border-color .2s, background .2s, box-shadow .2s;
+}
+.choice .box .ico { font-size: 22px; line-height: 1; transition: transform .3s var(--ease); }
+.choice .box b { font-size: 14px; line-height: 1.25; overflow-wrap: break-word; word-break: normal; }
+.choice .box small { color: var(--mute); font-size: 12px; line-height: 1.35; }
+.choice:hover .box { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--shadow); }
+.choice:hover .box .ico { transform: scale(1.18) rotate(-6deg); }
+.choice input:checked + .box { border-color: var(--primary); background: var(--tint); box-shadow: 0 0 0 4px var(--tint); }
+.choice input:focus-visible + .box { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice input:checked + .box::after { content: "✓"; position: absolute; top: 9px; right: 11px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 700; animation: pop .3s var(--ease); }
+.choices.cats .box { flex-direction: row; align-items: center; gap: 9px; padding: 11px 36px 11px 13px; }
+.choices.cats .box .ico { font-size: 18px; }
+.choices.cats input:checked + .box::after { top: 50%; transform: translateY(-50%); }
+/* prioridade: cada nível com sua cor */
+.prio .p-baixa input:checked + .box { border-color: var(--ok); background: var(--ok-bg); box-shadow: 0 0 0 4px var(--ok-bg); }
+.prio .p-baixa input:checked + .box::after { background: var(--ok); color: #fff; }
+.prio .p-media input:checked + .box { border-color: var(--amber); background: var(--amber-bg); box-shadow: 0 0 0 4px var(--amber-bg); }
+.prio .p-media input:checked + .box::after { background: var(--amber); color: #fff; }
+.prio .p-alta input:checked + .box { border-color: var(--danger); background: var(--danger-bg); box-shadow: 0 0 0 4px var(--danger-bg); }
+.prio .p-alta input:checked + .box::after { background: var(--danger); color: #fff; }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+.prio .p-alta input:checked + .box .ico { animation: wiggle .5s; }
+@keyframes wiggle { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+
+.contador { display: block; margin-top: 6px; text-align: right; font-size: 12px; color: var(--mute); }
+.form-acoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 6px; }
+
+/* Cartão lateral de ajuda */
+.dicas h3 { margin-bottom: 12px; }
+.dicas ul { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.dicas ul li { position: relative; padding-left: 28px; font-size: 14px; color: var(--mute); }
+.dicas ul li::before { content: "✓"; position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); font-size: 11px; font-weight: 700; }
+.passos { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.passos li { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 0 8px 0; font-weight: 600; font-size: 14px; }
+.passos li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 30px; bottom: -8px; width: 2px; background: var(--line); }
+.passos i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--accent); background: var(--surface); }
+.passos li:first-child i { background: var(--amber); border-color: var(--amber); animation: pulse 1.6s infinite; }
+
+/* ---- Painel de ações do chamado (técnico / admin) ---- */
+.painel-acoes { margin-top: 20px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.detalhes p { margin: 0 0 12px; color: var(--mute); font-size: 13px; }
+.detalhes p b { display: block; color: var(--text); font-size: 15px; }
+
+@media (max-width: 900px) {
+  .choices.cats { grid-template-columns: repeat(2, 1fr); }
+  .novo { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .choices.prio { grid-template-columns: 1fr; }
+  .novo form.card { padding: 20px; }
+}
+
+@media (max-width: 640px) {
+  .in { font-size: 16px; }
+  .sec-head { align-items: flex-start; }
+  .sec-head > .btn, .sec-head > .btn-link { flex: 0 0 auto; }
+  .filtros { display: grid; grid-template-columns: 1fr; align-items: stretch; gap: 10px; }
+  .filtros .field { min-width: 0; width: 100%; }
+  .filtros > button, .filtros > .btn-link { width: 100%; }
+  .scroll { margin: 0 -17px; padding: 0 17px; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .scroll .tbl { min-width: 620px; }
+  .scroll .chamados-tbl { width: 100%; min-width: 0; display: block; }
+  .chamados-tbl thead { display: none; }
+  .chamados-tbl tbody { display: grid; gap: 10px; }
+  .chamados-tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: var(--shadow); }
+  .chamados-tbl tbody tr:hover { background: var(--surface); }
+  .chamados-tbl td { min-width: 0; padding: 2px 0; border: 0; font-size: 12px; }
+  .chamados-tbl td:nth-child(1) { grid-column: 1; grid-row: 1; color: var(--mute); font-weight: 700; }
+  .chamados-tbl td:nth-child(2) { grid-column: 1 / -1; grid-row: 3; }
+  .chamados-tbl td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; min-width: 0; padding: 4px 0; }
+  .chamados-tbl td:nth-child(3) b { font-size: 15px; }
+  .chamados-tbl td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+  .chamados-tbl td:nth-child(5) { grid-column: 1; grid-row: 4; }
+  .chamados-tbl td:nth-child(6) { grid-column: 2; grid-row: 4; color: var(--mute); text-align: right; }
+  .chamados-tbl td:nth-child(7) { grid-column: 1 / -1; grid-row: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; padding-top: 7px; }
+  .chamados-tbl .acoes > * { margin: 0; }
+  .tbl th { padding: 9px 10px; font-size: 10.5px; }
+  .tbl td { padding: 11px 10px; font-size: 12.5px; }
+  .novo { gap: 14px; }
+  .novo form.card { padding: 16px; }
+  main .setor-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  main .demanda-grid { grid-template-columns: minmax(0, 1fr); }
+  .demanda-actions > form { flex: 1 1 100%; }
+  .demanda-actions .btn { width: 100%; }
+  .etapa { margin-bottom: 20px; }
+  .etapa > .rotulo { align-items: flex-start; font-size: 14px; }
+  .choices.setores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .choices.setores .box { padding: 11px 10px; }
+  .choices.cats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .choices.prio { grid-template-columns: 1fr; gap: 8px; }
+  .form-acoes { flex-direction: column; align-items: stretch; gap: 9px; }
+  .form-acoes > .btn { width: 100%; }
+  .msg { max-width: 100%; }
+  .painel-acoes form button { width: 100%; min-height: 44px; }
+}
+
+@media print {
+  aside,.top .theme,.filtros button,.filtros a,.admin-printbar { display:none !important; }
+  #app { display:block; } main { width:100%; padding:0; }
+  .card { box-shadow:none; break-inside:avoid; }
+  body.sem-chamados-impressao #recentes-chamados { display:none !important; }
+}
