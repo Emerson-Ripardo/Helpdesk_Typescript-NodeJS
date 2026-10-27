@@ -6,3 +6,4 @@ web/.vite/
 *.log
 .pnpm-store/
 database/backups/
+.env.example
