@@ -52,6 +52,12 @@ npm run dev
 
 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` e `PORT` ficam no `.env`. O arquivo não deve ser versionado. A configuração padrão usa o horário de São Paulo (UTC−03:00), como o projeto original.
 
+## Abrir vários chamados de uma vez
+
+Em **Novo chamado**, clique em **Abrir vários chamados**. Preencha assunto, descrição, setor e prioridade de cada item. Use **Adicionar outro chamado**, **Duplicar** e **Remover** para montar o grupo, com limite de 20 chamados por envio. Administradores também podem escolher o solicitante do grupo.
+
+Clique em **Abrir N chamados** para enviar. Cada chamado recebe seu próprio número, histórico e notificações. Se algum item for inválido, nenhum chamado do grupo será salvo; corrija o item indicado e tente novamente. Ao finalizar, a confirmação oferece um link para cada chamado criado.
+
 ## Roteiro manual
 
 1. Entre como **usuário** e abra um chamado com assunto, setor, prioridade e descrição. A abertura não solicita categoria; o backend mantém o valor padrão `Software` para compatibilidade com o banco existente.
@@ -76,7 +82,7 @@ npm run test:web
 
 - `typecheck`: verifica os tipos do backend e da interface.
 - `test`: compila e executa 4 testes unitários de validação, SLA, pontos, tokens e CSV.
-- `test:integration`: compila e executa 13 cenários HTTP com MariaDB real, incluindo abertura sem categoria, bloqueio de atendimento ao próprio chamado, autorização, chamados concorrentes, conclusão sem pontos duplicados, SLA, avaliações, revisões, notificações, usuários, demandas e logout.
+- `test:integration`: compila e executa 16 cenários HTTP com MariaDB real, incluindo abertura em lote, reversão completa em caso de erro, abertura sem categoria, bloqueio de atendimento ao próprio chamado, autorização, chamados concorrentes, conclusão sem pontos duplicados, SLA, avaliações, revisões, notificações, usuários, demandas e logout.
 - `test:web`: verifica o carregamento dos módulos no Vite e o encaminhamento das rotas da API, sem precisar de MySQL. Evita que o arquivo `web/api.ts` seja confundido com uma requisição ao backend.
 
 O teste de integração força o banco **helpdesk_typescript_test**, independentemente do `DB_NAME` no `.env`, e utiliza as credenciais MySQL configuradas. Cria e remove somente os registros de teste da execução; o banco vazio permanece disponível. O banco original `helpdesk` e o banco de demonstração não são usados por esses testes.
@@ -100,6 +106,7 @@ Comandos separados: `npm run dev:api` inicia só a API; `npm run dev:web` inicia
 | `web/App.tsx` | Login, sessão, tema, layout, navegação e seleção de páginas |
 | `web/components.tsx` | Campos, formulários, cartões, tabelas, indicadores e relógios de SLA |
 | `web/pages.tsx` | Painel, fila, lista, criação e detalhe de chamados |
+| `web/bulk-tickets.tsx` | Formulário para abertura de vários chamados em um envio |
 | `web/admin-pages.tsx` | Usuários, demandas, ranking, notificações e relatórios |
 | `web/api.ts` | Requisições autenticadas, tokens e exportação CSV |
 | `web/state.tsx` | Contexto compartilhado e hooks de carregamento/navegação |
@@ -131,6 +138,7 @@ Também pode usar Postman/Insomnia. O login devolve `token` e `usuario`. Envie `
 | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` | Autenticação |
 | `GET /api/config` | Setores, categorias, prioridades e status |
 | `GET/POST /api/chamados` | Listar / criar chamados |
+| `POST /api/chamados/lote` | Criar de 1 a 20 chamados em uma transação; corpo `{ chamados: [...] }`, resposta `{ ids, total }` |
 | `GET/PUT/DELETE /api/chamados/:id` | Detalhar / editar / excluir; edição e exclusão só para admin |
 | `POST /api/chamados/:id/acoes` | Ação no chamado |
 | `GET /api/usuarios/tecnicos` | Técnicos ativos para transferências |

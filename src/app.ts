@@ -11,7 +11,7 @@ import { operacoes } from './routes/operacoes.js';
 export function createApp(){
   const app=express();app.disable('x-powered-by');
   app.use((_req,res,next)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'");next();});
-  app.use(express.json({limit:'64kb'}));
+  app.use(express.json({limit:'256kb'}));
   app.get('/api',(_req,res)=>{res.json({mensagem:'API do Helpdesk funcionando!'});});
   const health: express.RequestHandler=async(_req,res)=>{const [connection]=await rows<{banco:string}>('SELECT DATABASE() banco');res.json({sucesso:true,mensagem:'Banco conectado com sucesso!',banco:connection?.banco});};
   app.get('/banco',health);app.get('/api/health',health);

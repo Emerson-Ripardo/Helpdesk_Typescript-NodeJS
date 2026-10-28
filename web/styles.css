@@ -138,6 +138,36 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .queue-tip > svg { color: var(--primary); width: 30px; height: 30px; }
 .queue-tip > div { flex: 1; }
 .queue-tip p { margin: 4px 0 0; }
+.bulk-entry, .bulk-intro { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 20px; margin-bottom: 22px; border: 1px solid var(--accent); border-radius: 14px; background: var(--tint); }
+.bulk-entry strong, .bulk-intro strong { font-size: 14px; }
+.bulk-entry p, .bulk-intro p { color: var(--mute); font-size: 12px; margin: 5px 0 0; }
+.bulk-entry .btn { flex: none; background: var(--surface); font-size: 12px; }
+.bulk-intro { justify-content: flex-start; }
+.bulk-intro > svg { width: 29px; height: 29px; color: var(--primary); }
+.bulk-fieldset { min-width: 0; }
+.bulk-fieldset:disabled { opacity: .75; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bulk-list { display: grid; gap: 18px; }
+.bulk-ticket { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 90px; }
+.bulk-ticket-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.bulk-ticket-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.bulk-ticket-heading h2 > span { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--tint); color: var(--primary); font-size: 12px; }
+.bulk-ticket-tools { display: flex; gap: 8px; }
+.bulk-ticket-tools .btn { font-size: 11px; min-height: 38px; }
+.bulk-ticket > .grid2 .field { margin-bottom: 0; }
+.bulk-add-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 18px 0; }
+.bulk-add-row > span { color: var(--mute); font-size: 12px; white-space: nowrap; }
+.bulk-submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; }
+.bulk-submit h2 { font-size: 16px; margin-bottom: 5px; }
+.bulk-submit p { margin-bottom: 0; }
+.bulk-submit > .alert { flex: 1 1 100%; order: -1; }
+.bulk-success > svg { width: 46px; height: 46px; color: var(--ok); margin-bottom: 16px; }
+.bulk-success > h2 { margin-bottom: 8px; }
+.bulk-created-links { display: grid; gap: 8px; margin: 22px 0; }
+.bulk-created-links a { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--text); text-decoration: none; font-size: 13px; }
+.bulk-created-links a:hover { border-color: var(--primary); }
+.bulk-created-links span { min-width: 0; overflow-wrap: anywhere; }
+.bulk-created-links b { color: var(--primary); margin-right: 8px; }
 .back-link { display: inline-block; margin-bottom: 16px; font-size: 12px; font-weight: 600; text-decoration: none; }
 .ticket-subject { font: 600 18px/1.5 'Sora', sans-serif; margin-bottom: 20px; overflow-wrap: anywhere; }
 .ticket-layout { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
@@ -421,6 +451,21 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .rank-name { font-size: 12px; }
   .rank-points { font-size: 14px; }
   .ticket-subject { font-size: 16px; }
+  .bulk-entry { flex-direction: column; align-items: stretch; padding: 16px; gap: 14px; }
+  .bulk-entry .btn { width: 100%; }
+  .bulk-intro { padding: 15px; gap: 12px; }
+  .bulk-entry strong, .bulk-intro strong { font-size: 13px; }
+  .bulk-ticket { padding: 17px; }
+  .bulk-ticket-heading { align-items: flex-start; gap: 8px; }
+  .bulk-ticket-heading h2 { font-size: 13px; gap: 7px; }
+  .bulk-ticket-heading h2 > span { width: 26px; height: 26px; }
+  .bulk-ticket-tools { gap: 6px; }
+  .bulk-ticket-tools .btn { width: 40px; height: 40px; padding: 0; }
+  .bulk-ticket-tools .btn > span { display: none; }
+  .bulk-add-row { flex-direction: column; align-items: stretch; gap: 10px; text-align: center; }
+  .bulk-add-row .btn { width: 100%; font-size: 12px; }
+  .bulk-submit > .btn { width: 100%; }
+  .bulk-success .form-acoes > * { width: 100%; }
   .rating-prompt { flex-wrap: wrap; padding: 15px; gap: 10px; }
   .rating-prompt > svg { width: 22px; height: 22px; }
   .rating-prompt strong { font-size: 13px; }

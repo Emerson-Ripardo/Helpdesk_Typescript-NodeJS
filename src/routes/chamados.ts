@@ -2,7 +2,7 @@ import { Router } from 'express';
 import db, { rows, run, transaction, type Executor } from '../config/database.js';
 import { allow } from '../lib/auth.js';
 import { audit, adminAudit, notify, notifyTeam } from '../lib/events.js';
-import { categorias, choice, fail, id, points, prioridades, setores, sla, statuses, text, type Ticket, type User } from '../lib/domain.js';
+import { categorias, choice, fail, HttpError, id, points, prioridades, setores, sla, statuses, text, type Ticket, type User } from '../lib/domain.js';
 export const chamados = Router();
 const select = `SELECT c.*,u.nome autor,t.nome atendente FROM chamados c JOIN usuarios u ON u.id=c.usuario_id LEFT JOIN usuarios t ON t.id=c.atendente_id`;
 export async function ticket(conn: Executor, value: unknown, user: User, lock=false): Promise<Ticket> {
@@ -26,23 +26,39 @@ chamados.get('/',async(req,res)=>{
   if(req.query.q){where.push('(c.assunto LIKE ? OR c.descricao LIKE ?)');const q=`%${text(req.query.q,'Busca',150)}%`;p.push(q,q);}
   res.json(await rows(select+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY c.criado_em DESC,c.id DESC LIMIT 500',p));
 });
-chamados.post('/',async(req,res)=>{
-  const b=req.body??{}; const assunto=text(b.assunto,'Assunto',150); const descricao=text(b.descricao,'Descrição',10000);
-  const setor=choice(b.setor??req.user.setor??setores[0],setores,'Setor');const categoria=choice(b.categoria??'Software',categorias,'Categoria');const urgencia=choice(b.urgencia??'media',prioridades,'Prioridade');
-  const autor=req.user.perfil==='admin' && b.usuario_id?id(b.usuario_id):req.user.id;
-  const status=req.user.perfil==='admin'?choice(b.status??'aberto',statuses,'Status'):'aberto';
-  const tec=req.user.perfil==='admin' && b.atendente_id && status!=='aberto'?id(b.atendente_id):null;
+async function createTicket(conn: Executor, body: unknown, user: User): Promise<number> {
+  if(!body || typeof body!=='object' || Array.isArray(body)) fail(400,'Dados do chamado inválidos.');
+  const b=body as Record<string,unknown>; const assunto=text(b.assunto,'Assunto',150); const descricao=text(b.descricao,'Descrição',10000);
+  const setor=choice(b.setor??user.setor??setores[0],setores,'Setor');const categoria=choice(b.categoria??'Software',categorias,'Categoria');const urgencia=choice(b.urgencia??'media',prioridades,'Prioridade');
+  const autor=user.perfil==='admin' && b.usuario_id?id(b.usuario_id):user.id;
+  const status=user.perfil==='admin'?choice(b.status??'aberto',statuses,'Status'):'aberto';
+  const tec=user.perfil==='admin' && b.atendente_id && status!=='aberto'?id(b.atendente_id):null;
   if(tec===autor) fail(400,'O solicitante não pode ser o técnico responsável pelo próprio chamado.');
   if(status==='andamento'&&!tec) fail(400,'Selecione o técnico para atendimento em andamento.');
-  const cid=await transaction(async conn=>{
     if(!(await rows('SELECT id FROM usuarios WHERE id=? AND ativo=1',[autor],conn)).length) fail(400,'Solicitante inválido.');
     await technician(conn,tec);const [hr,hs]=sla(urgencia);
     const result=await run(`INSERT INTO chamados (usuario_id,assunto,descricao,setor,categoria,urgencia,status,atendente_id,resolvido_em,sla_primeira_resposta_em,sla_resolucao_em) VALUES (?,?,?,?,?,?,?,?,IF(?='resolvido',NOW(),NULL),DATE_ADD(NOW(),INTERVAL ? HOUR),DATE_ADD(NOW(),INTERVAL ? HOUR))`,[autor,assunto,descricao,setor,categoria,urgencia,status,tec,status,hr,hs],conn);
-    const c=await ticket(conn,result.insertId,req.user);await audit(conn,c,req.user.id,'abertura');
+    const c=await ticket(conn,result.insertId,user);await audit(conn,c,user.id,'abertura');
     await notifyTeam(conn,c.id,'novo',`Novo chamado #${c.id}: ${assunto}`);
     if(tec) await notify(conn,tec,c.id,'atribuido',`Chamado #${c.id} atribuído a você.`);
     return c.id;
-  });res.status(201).json({id:cid});
+}
+chamados.post('/',async(req,res)=>{
+  const cid=await transaction(conn=>createTicket(conn,req.body,req.user));
+  res.status(201).json({id:cid});
+});
+chamados.post('/lote',async(req,res)=>{
+  const items=req.body?.chamados;
+  if(!Array.isArray(items)||items.length<1||items.length>20) fail(400,'Envie de 1 a 20 chamados por vez.');
+  const ids=await transaction(async conn=>{
+    const created:number[]=[];
+    for(const [index,item] of items.entries()){
+      try { created.push(await createTicket(conn,item,req.user)); }
+      catch(error){ if(error instanceof HttpError) throw new HttpError(error.status,`Chamado ${index+1}: ${error.message}`); throw error; }
+    }
+    return created;
+  });
+  res.status(201).json({ids,total:ids.length});
 });
 chamados.get('/:id',async(req,res)=>{
   await ticket(db,req.params.id,req.user);

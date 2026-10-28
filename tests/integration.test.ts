@@ -45,6 +45,34 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.equal((await request('/chamados/'+cid+'/acoes','POST',{acao:'assumir'},3)).status,403);
     });
     let responsible=1;
+    await t.test('abertura em lote cria chamados independentes com permissões e histórico',async()=>{
+      const result=await request('/chamados/lote','POST',{chamados:[
+        {assunto:`Lote A ${suffix}`,descricao:'Impressora com falha',setor:'Suporte de T.I',urgencia:'alta',usuario_id:ids[4],atendente_id:ids[2],status:'andamento'},
+        {assunto:`Lote B ${suffix}`,descricao:'Aplicativo não abre',setor:'Desenvolvimento',urgencia:'baixa'}
+      ]},3);
+      assert.equal(result.status,201);assert.equal(result.data.total,2);assert.equal(new Set(result.data.ids).size,2);
+      try {
+        for(const createdId of result.data.ids){
+          const c=(await request('/chamados/'+createdId,'GET',undefined,3)).data;
+          assert.equal(c.usuario_id,ids[3]);assert.equal(c.status,'aberto');assert.equal(c.atendente_id,null);assert.equal(c.categoria,'Software');assert.ok(c.sla_resolucao_em);assert.equal(c.auditoria[0].acao,'abertura');
+          assert.equal((await request('/chamados/'+createdId,'GET',undefined,4)).status,404);
+          const [notifications]=await rows<{n:number}>('SELECT COUNT(*) n FROM notificacoes WHERE chamado_id=?',[createdId]);assert.ok(notifications!.n>0);
+        }
+      } finally {for(const createdId of result.data.ids)await request('/chamados/'+createdId,'DELETE');}
+    });
+    await t.test('erro em um item desfaz todo o lote, incluindo notificações e auditoria',async()=>{
+      const [before]=await rows<{chamados:number;notificacoes:number;auditoria:number}>('SELECT (SELECT COUNT(*) FROM chamados) chamados,(SELECT COUNT(*) FROM notificacoes) notificacoes,(SELECT COUNT(*) FROM auditoria_chamados) auditoria');
+      const result=await request('/chamados/lote','POST',{chamados:[{assunto:`Deve reverter ${suffix}`,descricao:'Item válido'},{assunto:'Inválido',descricao:' '} ]},1);
+      assert.equal(result.status,400);assert.match(result.data.mensagem,/Chamado 2/);
+      const [after]=await rows('SELECT (SELECT COUNT(*) FROM chamados) chamados,(SELECT COUNT(*) FROM notificacoes) notificacoes,(SELECT COUNT(*) FROM auditoria_chamados) auditoria');assert.deepEqual(after,before);
+      const own=await request('/chamados/lote','POST',{chamados:[{assunto:'Primeiro',descricao:'Válido'},{assunto:'Atribuição própria',descricao:'Inválida',status:'andamento',usuario_id:ids[0],atendente_id:ids[0]}]});
+      assert.equal(own.status,400);assert.match(own.data.mensagem,/Chamado 2/);
+      const [final]=await rows('SELECT (SELECT COUNT(*) FROM chamados) chamados,(SELECT COUNT(*) FROM notificacoes) notificacoes,(SELECT COUNT(*) FROM auditoria_chamados) auditoria');assert.deepEqual(final,before);
+    });
+    await t.test('lote rejeita formato inválido e mais de vinte itens',async()=>{
+      for(const chamados of [null,{},[],Array.from({length:21},()=>({assunto:'Teste',descricao:'Teste'})),[null]]) assert.equal((await request('/chamados/lote','POST',{chamados})).status,400);
+      const unauthorized=await fetch(base+'/api/chamados/lote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chamados:[{assunto:'Teste',descricao:'Teste'}]})});assert.equal(unauthorized.status,401);
+    });
     await t.test('abertura sem categoria mantém compatibilidade com o banco',async()=>{
       const result=await request('/chamados','POST',{assunto:`Sem categoria ${suffix}`,descricao:'Abertura pelo formulário simplificado',setor:'Suporte de T.I'},1);
       assert.equal(result.status,201);
