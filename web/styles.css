@@ -526,3 +526,15 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .table-wrap { overflow: visible; }
   .tbl { font-size: 10px; }
 }
+.schedule-field { border: 1px solid var(--border, #dce0ef); border-radius: 14px; padding: 16px; margin: 20px 0; min-width: 0; }
+.schedule-field legend, .schedule-details h3 { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.schedule-field svg, .schedule-details svg { width: 20px; height: 20px; flex-shrink: 0; }
+.schedule-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 8px 0 16px; }
+.schedule-toggle input { width: 20px; height: 20px; flex-shrink: 0; }
+.schedule-field input[type="datetime-local"], .schedule-details input[type="datetime-local"] { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.schedule-details { padding: 16px 0; border-top: 1px solid var(--border, #dce0ef); }
+.schedule-details details { margin-top: 12px; }
+.schedule-details .btn { white-space: normal; }
+.cancel-schedule { margin-top: 12px; }
+.scheduled-chip { background: #e8e9ff; color: #41339b; }
+.schedule-date { display: block; margin-top: 6px; font-size: 11px; }

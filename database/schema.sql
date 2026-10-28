@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS chamados (
   status ENUM('aberto','andamento','resolvido') NOT NULL DEFAULT 'aberto',
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   resolvido_em DATETIME NULL,
+  agendado_para DATETIME NULL DEFAULT NULL,
+  INDEX idx_chamados_agendamento (agendado_para),
   INDEX (status, atendente_id),
   INDEX (usuario_id),
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id),

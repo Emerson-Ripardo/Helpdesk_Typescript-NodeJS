@@ -3,7 +3,7 @@ export type Priority = 'baixa' | 'media' | 'alta';
 export type Status = 'aberto' | 'andamento' | 'resolvido';
 export interface User { id: number; nome: string; email: string; perfil: Role; setor: string | null; pontos: number; ativo: number; }
 export interface Config { setores: string[]; categorias: string[]; prioridades: Priority[]; statuses: Status[]; }
-export interface Ticket { id: number; usuario_id: number; autor: string; atendente_id: number | null; atendente: string | null; assunto: string; descricao: string; setor: string; categoria: string; urgencia: Priority; status: Status; equipe: string | null; criado_em: string; resolvido_em: string | null; primeira_resposta_em: string | null; sla_primeira_resposta_em: string | null; sla_resolucao_em: string | null; sla_pausado_em: string | null; reaberturas: number; }
+export interface Ticket { agendado_para: string | null; agendado: number; id: number; usuario_id: number; autor: string; atendente_id: number | null; atendente: string | null; assunto: string; descricao: string; setor: string; categoria: string; urgencia: Priority; status: Status; equipe: string | null; criado_em: string; resolvido_em: string | null; primeira_resposta_em: string | null; sla_primeira_resposta_em: string | null; sla_resolucao_em: string | null; sla_pausado_em: string | null; reaberturas: number; }
 export interface Message { id: number; nome: string; perfil: Role; usuario_id: number; mensagem: string; criado_em: string; }
 export interface Audit { id: number; ator: string | null; acao: string; detalhes: string | null; criado_em: string; }
 export interface Rating { nota: number; comentario: string | null; status: string; }

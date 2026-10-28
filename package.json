@@ -9,6 +9,7 @@
     "build:web": "tsc -p tsconfig.web.json && vite build --config vite.config.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.web.json --noEmit",
     "start": "node dist/server.js",
+    "db:agendamento": "tsc && node dist/scripts/agendamento.js",
     "db:setup": "npm run build && node dist/scripts/setup.js",
     "db:seed": "npm run db:setup -- --seed",
     "sla:check": "npm run build && node dist/scripts/verificar-sla.js",

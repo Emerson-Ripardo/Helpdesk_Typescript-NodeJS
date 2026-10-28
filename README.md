@@ -58,6 +58,16 @@ Em **Novo chamado**, clique em **Abrir vários chamados**. Preencha assunto, des
 
 Clique em **Abrir N chamados** para enviar. Cada chamado recebe seu próprio número, histórico e notificações. Se algum item for inválido, nenhum chamado do grupo será salvo; corrija o item indicado e tente novamente. Ao finalizar, a confirmação oferece um link para cada chamado criado.
 
+## Agendar chamados
+
+Em **Novo chamado**, marque **Agendar para uma data e horário** e preencha a data e o horário de Brasília. Na abertura em grupo, cada chamado pode ter seu próprio agendamento. Datas passadas ou inválidas são recusadas.
+
+O chamado é salvo imediatamente com identificação **Agendado**, mas fica separado da fila disponível até o horário escolhido. O prazo de atendimento (SLA) parte desse horário. A disponibilidade é calculada no banco a cada consulta, sem depender de cron ou de um processo estar ativo na hora exata; as telas abertas atualizam no horário de liberação. Na fila, consulte **Próximos agendamentos**, ou filtre **Disponibilidade → Agendados** na lista de chamados.
+
+Nos detalhes, o solicitante ou administrador pode **Alterar agendamento** ou **Cancelar agendamento e liberar agora**, enquanto o chamado estiver em espera e sem técnico. Toda alteração fica no histórico e notifica a equipe. Após um técnico assumir, o agendamento não pode ser alterado.
+
+A instalação atual já recebeu a migração. Em outra instalação existente, execute `npm run db:agendamento` antes de iniciar a versão atualizada. O comando acrescenta somente o campo opcional `chamados.agendado_para` e seu índice; pode ser repetido e não recria usuários ou chamados. Novas instalações também recebem o campo em `db:setup`.
+
 ## Roteiro manual
 
 1. Entre como **usuário** e abra um chamado com assunto, setor, prioridade e descrição. A abertura não solicita categoria; o backend mantém o valor padrão `Software` para compatibilidade com o banco existente.
@@ -82,7 +92,7 @@ npm run test:web
 
 - `typecheck`: verifica os tipos do backend e da interface.
 - `test`: compila e executa 4 testes unitários de validação, SLA, pontos, tokens e CSV.
-- `test:integration`: compila e executa 16 cenários HTTP com MariaDB real, incluindo abertura em lote, reversão completa em caso de erro, abertura sem categoria, bloqueio de atendimento ao próprio chamado, autorização, chamados concorrentes, conclusão sem pontos duplicados, SLA, avaliações, revisões, notificações, usuários, demandas e logout.
+- `test:integration`: compila e executa 18 cenários HTTP com MariaDB real, incluindo agendamento, liberação por horário, autorização para reagendar, abertura em lote, reversão completa em caso de erro, abertura sem categoria, bloqueio de atendimento ao próprio chamado, autorização, chamados concorrentes, conclusão sem pontos duplicados, SLA, avaliações, revisões, notificações, usuários, demandas e logout.
 - `test:web`: verifica o carregamento dos módulos no Vite e o encaminhamento das rotas da API, sem precisar de MySQL. Evita que o arquivo `web/api.ts` seja confundido com uma requisição ao backend.
 
 O teste de integração força o banco **helpdesk_typescript_test**, independentemente do `DB_NAME` no `.env`, e utiliza as credenciais MySQL configuradas. Cria e remove somente os registros de teste da execução; o banco vazio permanece disponível. O banco original `helpdesk` e o banco de demonstração não são usados por esses testes.
@@ -106,6 +116,7 @@ Comandos separados: `npm run dev:api` inicia só a API; `npm run dev:web` inicia
 | `web/App.tsx` | Login, sessão, tema, layout, navegação e seleção de páginas |
 | `web/components.tsx` | Campos, formulários, cartões, tabelas, indicadores e relógios de SLA |
 | `web/pages.tsx` | Painel, fila, lista, criação e detalhe de chamados |
+| `web/ticket-schedule.tsx` | Campos, detalhes e atualização automática dos agendamentos |
 | `web/bulk-tickets.tsx` | Formulário para abertura de vários chamados em um envio |
 | `web/admin-pages.tsx` | Usuários, demandas, ranking, notificações e relatórios |
 | `web/api.ts` | Requisições autenticadas, tokens e exportação CSV |
@@ -150,6 +161,8 @@ Também pode usar Postman/Insomnia. O login devolve `token` e `usuario`. Envie `
 | `POST /api/avaliacoes/revisoes/:id` | Admin decide revisão com `decision: aceita` ou `recusada` |
 
 Nas ações de chamado, envie `acao`: `responder` (`mensagem`), `assumir`, `resolver`, `transferir` (`novo_tecnico_id` e/ou `equipe`, `motivo_transferencia`), `escalonar` (`motivo_escalonamento`), `pausar_sla`, `avaliar` (`nota`, `comentario`) ou `revisar_avaliacao` (`motivo_revisao`). Demandas aceitam `assumir` e `concluir`.
+
+A abertura individual e cada item do lote aceitam `agendado_para` no formato `AAAA-MM-DDTHH:mm`, em Brasília. Para reagendar, envie `acao: agendar` e `agendado_para` na rota de ações. Para cancelar um agendamento pendente, envie `agendado_para: null`. A listagem aceita `agendados=1` (futuros) ou `agendados=0` (liberados).
 
 A listagem de chamados aceita `q`, `status`, `setor`, `urgencia`, `categoria` e `meus=1` (chamados atribuídos ao usuário atual). Chamados e demandas retornam até 500 registros recentes; notificações, até 200. Os relatórios abrangem todos os chamados do período.
 

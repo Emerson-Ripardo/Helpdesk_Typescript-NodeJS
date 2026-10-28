@@ -45,6 +45,46 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.equal((await request('/chamados/'+cid+'/acoes','POST',{acao:'assumir'},3)).status,403);
     });
     let responsible=1;
+    await t.test('agendamento respeita Brasília, adia SLA e bloqueia atendimento antecipado',async()=>{
+      const future=new Date(Date.now()+86400000-10800000).toISOString().slice(0,16);
+      const created=await request('/chamados','POST',{assunto:`Agendado ${suffix}`,descricao:'Manutenção futura',agendado_para:future,urgencia:'alta'},3);
+      assert.equal(created.status,201);const scheduledId=created.data.id;
+      try {
+        const c=(await request('/chamados/'+scheduledId,'GET',undefined,3)).data;
+        assert.equal(c.agendado_para,future.replace('T',' ')+':00');assert.equal(c.agendado,1);assert.equal(c.status,'aberto');assert.equal(c.atendente_id,null);
+        const [timing]=await rows<{hours:number}>('SELECT TIMESTAMPDIFF(HOUR,agendado_para,sla_primeira_resposta_em) hours FROM chamados WHERE id=?',[scheduledId]);assert.equal(timing!.hours,4);
+        for(const acao of ['assumir','resolver','transferir','escalonar','pausar_sla']) assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao},1)).status,409);
+        assert.equal((await request(`/chamados/${scheduledId}`,'PUT',{status:'andamento',atendente_id:ids[1]})).status,409);
+        assert.equal((await request('/chamados?agendados=1','GET',undefined,3)).data.some((item:Json)=>item.id===scheduledId),true);
+        assert.equal((await request('/chamados?agendados=0','GET',undefined,3)).data.some((item:Json)=>item.id===scheduledId),false);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'agendar',agendado_para:future},1)).status,403);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'agendar',agendado_para:future},4)).status,404);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'responder',mensagem:'Observação antes do atendimento'},3)).status,200);
+        const later=new Date(Date.now()+172800000-10800000).toISOString().slice(0,16);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'agendar',agendado_para:later},3)).status,200);
+        assert.equal((await request('/chamados/'+scheduledId)).data.agendado_para,later.replace('T',' ')+':00');
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'agendar',agendado_para:null},3)).status,200);
+        const released=(await request('/chamados/'+scheduledId)).data;assert.equal(released.agendado,0);assert.equal(released.agendado_para,null);assert.ok(released.auditoria.some((entry:Json)=>entry.acao==='cancelamento_agendamento'));
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'assumir'},1)).status,200);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'agendar',agendado_para:future},3)).status,409);
+      } finally {await request('/chamados/'+scheduledId,'DELETE');}
+    });
+    await t.test('horário alcançado libera atendimento sem tarefa externa; lote valida agendamentos',async()=>{
+      const future=new Date(Date.now()+86400000-10800000).toISOString().slice(0,16);
+      const created=await request('/chamados/lote','POST',{chamados:[{assunto:'Agendado em lote',descricao:'Teste',agendado_para:future},{assunto:'Imediato em lote',descricao:'Teste'}]},3);assert.equal(created.status,201);
+      try {
+        const [scheduledId,immediateId]=created.data.ids;
+        assert.equal((await request('/chamados/'+immediateId)).data.agendado,0);
+        await run('UPDATE chamados SET agendado_para=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[scheduledId]);
+        assert.equal((await request('/chamados/'+scheduledId)).data.agendado,0);
+        assert.equal((await request(`/chamados/${scheduledId}/acoes`,'POST',{acao:'assumir'},1)).status,200);
+      } finally {for(const createdId of created.data.ids) await request('/chamados/'+createdId,'DELETE');}
+      const [before]=await rows('SELECT COUNT(*) n FROM chamados');
+      const invalid=await request('/chamados/lote','POST',{chamados:[{assunto:'Válido',descricao:'Teste'}, {assunto:'Data inválida',descricao:'Teste',agendado_para:'2026-02-30T10:00'}]},3);
+      assert.equal(invalid.status,400);assert.match(invalid.data.mensagem,/Chamado 2/);assert.deepEqual((await rows('SELECT COUNT(*) n FROM chamados'))[0],before);
+      for(const agendado_para of ['2000-01-01T10:00','2099-02-30T10:00','2099-01-01T24:00','2099-01-01T10:00Z',42]) assert.equal((await request('/chamados','POST',{assunto:'Inválido',descricao:'Teste',agendado_para},3)).status,400);
+      assert.equal((await request('/chamados','POST',{assunto:'Conflito',descricao:'Teste',agendado_para:future,status:'andamento',atendente_id:ids[1]})).status,400);
+    });
     await t.test('abertura em lote cria chamados independentes com permissões e histórico',async()=>{
       const result=await request('/chamados/lote','POST',{chamados:[
         {assunto:`Lote A ${suffix}`,descricao:'Impressora com falha',setor:'Suporte de T.I',urgencia:'alta',usuario_id:ids[4],atendente_id:ids[2],status:'andamento'},

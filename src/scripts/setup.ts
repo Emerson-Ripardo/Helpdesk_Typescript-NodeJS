@@ -20,7 +20,7 @@ export async function setup(seed = false): Promise<void> {
     }
     const columns: Record<string, Record<string,string>> = {
       usuarios: {setor: 'VARCHAR(60) NULL'},
-      chamados: {setor: "VARCHAR(60) NOT NULL DEFAULT 'Suporte de T.I'", equipe:'VARCHAR(80) NULL', primeira_resposta_em:'DATETIME NULL', sla_primeira_resposta_em:'DATETIME NULL', sla_resolucao_em:'DATETIME NULL', sla_pausado_em:'DATETIME NULL', sla_pausado_segundos:'INT NOT NULL DEFAULT 0', reaberturas:'INT NOT NULL DEFAULT 0'}
+      chamados: {agendado_para: 'DATETIME NULL DEFAULT NULL', setor: "VARCHAR(60) NOT NULL DEFAULT 'Suporte de T.I'", equipe:'VARCHAR(80) NULL', primeira_resposta_em:'DATETIME NULL', sla_primeira_resposta_em:'DATETIME NULL', sla_resolucao_em:'DATETIME NULL', sla_pausado_em:'DATETIME NULL', sla_pausado_segundos:'INT NOT NULL DEFAULT 0', reaberturas:'INT NOT NULL DEFAULT 0'}
     };
     for (const [table, fields] of Object.entries(columns)) {
       const [existing] = await conn.query<mysql.RowDataPacket[]>(`SHOW COLUMNS FROM ${table}`);

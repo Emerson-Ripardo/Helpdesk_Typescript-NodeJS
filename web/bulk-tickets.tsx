@@ -1,15 +1,16 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Copy, ListPlus, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { ScheduleField } from './ticket-schedule';
 import { api } from './api';
 import { Card, Field, Select } from './components';
 import { DataState, useApp, useLoad } from './state';
 import type { Priority, User } from './types';
 
-interface Draft { key: number; assunto: string; descricao: string; setor: string; urgencia: Priority; }
+interface Draft { agendado_para: string; key: number; assunto: string; descricao: string; setor: string; urgencia: Priority; }
 export function BulkTicketsPage() {
   const { user, config, revision, notify } = useApp();
   const nextKey = useRef(2);
-  const newDraft = (key: number): Draft => ({ key, assunto: '', descricao: '', setor: user.setor ?? config.setores[0]!, urgencia: 'media' });
+  const newDraft = (key: number): Draft => ({ agendado_para: '', key, assunto: '', descricao: '', setor: user.setor ?? config.setores[0]!, urgencia: 'media' });
   const [drafts, setDrafts] = useState<Draft[]>(() => [newDraft(1), newDraft(2)]);
   const [author, setAuthor] = useState(user.id);
   const [busy, setBusy] = useState(false);
@@ -44,9 +45,9 @@ export function BulkTicketsPage() {
         <Field name={`assunto_${draft.key}`} label="Assunto" required maxLength={150} value={draft.assunto} onChange={event => update(draft.key, { assunto: event.target.value })} placeholder="Um resumo curto do problema" />
         <label className="field"><span>Descrição</span><textarea className="in" name={`descricao_${draft.key}`} rows={4} maxLength={2000} required value={draft.descricao} onChange={event => update(draft.key, { descricao: event.target.value })} placeholder="Descreva o problema, o local e desde quando acontece." /><small className="contador">{draft.descricao.length} / 2000</small></label>
         <div className="grid2"><Select name={`setor_${draft.key}`} label="Setor" options={config.setores} value={draft.setor} onChange={event => update(draft.key, { setor: event.target.value })} /><Select name={`prioridade_${draft.key}`} label="Prioridade" options={config.prioridades} value={draft.urgencia} onChange={event => update(draft.key, { urgencia: event.target.value as Priority })} /></div>
-      </section>)}</div>
+      <ScheduleField name={`agendado_para_${draft.key}`} value={draft.agendado_para} onChange={value => update(draft.key, {agendado_para:value})} /></section>)}</div>
       <div className="bulk-add-row"><button className="btn ghost" type="button" onClick={() => add()} disabled={drafts.length >= 20}><Plus aria-hidden="true" />Adicionar outro chamado</button><span>{drafts.length} de 20 chamados</span></div>
-      <section className="card bulk-submit"><div><h2>Pronto para enviar?</h2><p className="muted">Os {drafts.length} chamados serão abertos em espera, para atendimento pela equipe.</p></div>{error && <p className="alert" role="alert" tabIndex={-1} ref={errorRef}>{error}</p>}<button className="btn" type="submit" disabled={busy} aria-busy={busy}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <ListPlus aria-hidden="true" />}{busy ? 'Abrindo chamados…' : `Abrir ${drafts.length} ${drafts.length === 1 ? 'chamado' : 'chamados'}`}</button></section>
+      <section className="card bulk-submit"><div><h2>Pronto para enviar?</h2><p className="muted">Os {drafts.length} chamados serão enviados juntos. Os agendados serão liberados no horário escolhido.</p></div>{error && <p className="alert" role="alert" tabIndex={-1} ref={errorRef}>{error}</p>}<button className="btn" type="submit" disabled={busy} aria-busy={busy}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <ListPlus aria-hidden="true" />}{busy ? 'Abrindo chamados…' : `Abrir ${drafts.length} ${drafts.length === 1 ? 'chamado' : 'chamados'}`}</button></section>
     </fieldset>
   </form></>;
 }

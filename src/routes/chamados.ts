@@ -2,11 +2,11 @@ import { Router } from 'express';
 import db, { rows, run, transaction, type Executor } from '../config/database.js';
 import { allow } from '../lib/auth.js';
 import { audit, adminAudit, notify, notifyTeam } from '../lib/events.js';
-import { categorias, choice, fail, HttpError, id, points, prioridades, setores, sla, statuses, text, type Ticket, type User } from '../lib/domain.js';
+import { categorias, choice, fail, HttpError, id, points, prioridades, scheduleDate, setores, sla, statuses, text, type Ticket, type User } from '../lib/domain.js';
 export const chamados = Router();
-const select = `SELECT c.*,u.nome autor,t.nome atendente FROM chamados c JOIN usuarios u ON u.id=c.usuario_id LEFT JOIN usuarios t ON t.id=c.atendente_id`;
+const select = `SELECT c.*,(c.agendado_para IS NOT NULL AND c.agendado_para>NOW()) agendado,u.nome autor,t.nome atendente FROM chamados c JOIN usuarios u ON u.id=c.usuario_id LEFT JOIN usuarios t ON t.id=c.atendente_id`;
 export async function ticket(conn: Executor, value: unknown, user: User, lock=false): Promise<Ticket> {
-  const [c]=await rows<Ticket>(`SELECT * FROM chamados WHERE id=?${lock?' FOR UPDATE':''}`,[id(value)],conn);
+  const [c]=await rows<Ticket>(`SELECT *,(agendado_para IS NOT NULL AND agendado_para>NOW()) agendado FROM chamados WHERE id=?${lock?' FOR UPDATE':''}`,[id(value)],conn);
   if(!c || (user.perfil==='usuario' && c.usuario_id!==user.id)) fail(404,'Chamado não encontrado.'); return c;
 }
 async function technician(conn: Executor, value: number | null): Promise<void> {
@@ -23,6 +23,8 @@ chamados.get('/',async(req,res)=>{
   if(req.user.perfil==='usuario'){where.push('c.usuario_id=?');p.push(req.user.id);}
   for(const key of ['status','setor','urgencia','categoria'] as const) if(req.query[key]){where.push(`c.${key}=?`);p.push(text(req.query[key],key,80));}
   if(req.query.meus==='1'){where.push('c.atendente_id=?');p.push(req.user.id);}
+  if(req.query.agendados==='1') where.push('c.agendado_para>NOW()');
+  if(req.query.agendados==='0') where.push('(c.agendado_para IS NULL OR c.agendado_para<=NOW())');
   if(req.query.q){where.push('(c.assunto LIKE ? OR c.descricao LIKE ?)');const q=`%${text(req.query.q,'Busca',150)}%`;p.push(q,q);}
   res.json(await rows(select+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY c.criado_em DESC,c.id DESC LIMIT 500',p));
 });
@@ -35,11 +37,14 @@ async function createTicket(conn: Executor, body: unknown, user: User): Promise<
   const tec=user.perfil==='admin' && b.atendente_id && status!=='aberto'?id(b.atendente_id):null;
   if(tec===autor) fail(400,'O solicitante não pode ser o técnico responsável pelo próprio chamado.');
   if(status==='andamento'&&!tec) fail(400,'Selecione o técnico para atendimento em andamento.');
+  const scheduled=scheduleDate(b.agendado_para);
+  if(scheduled && (status!=='aberto'||tec)) fail(400,'Chamados agendados devem iniciar em espera e sem técnico.');
     if(!(await rows('SELECT id FROM usuarios WHERE id=? AND ativo=1',[autor],conn)).length) fail(400,'Solicitante inválido.');
     await technician(conn,tec);const [hr,hs]=sla(urgencia);
-    const result=await run(`INSERT INTO chamados (usuario_id,assunto,descricao,setor,categoria,urgencia,status,atendente_id,resolvido_em,sla_primeira_resposta_em,sla_resolucao_em) VALUES (?,?,?,?,?,?,?,?,IF(?='resolvido',NOW(),NULL),DATE_ADD(NOW(),INTERVAL ? HOUR),DATE_ADD(NOW(),INTERVAL ? HOUR))`,[autor,assunto,descricao,setor,categoria,urgencia,status,tec,status,hr,hs],conn);
+    const result=await run(`INSERT INTO chamados (usuario_id,assunto,descricao,setor,categoria,urgencia,status,atendente_id,resolvido_em,agendado_para,sla_primeira_resposta_em,sla_resolucao_em) VALUES (?,?,?,?,?,?,?,?,IF(?='resolvido',NOW(),NULL),?,DATE_ADD(COALESCE(?,NOW()),INTERVAL ? HOUR),DATE_ADD(COALESCE(?,NOW()),INTERVAL ? HOUR))`,[autor,assunto,descricao,setor,categoria,urgencia,status,tec,status,scheduled,scheduled,hr,scheduled,hs],conn);
     const c=await ticket(conn,result.insertId,user);await audit(conn,c,user.id,'abertura');
-    await notifyTeam(conn,c.id,'novo',`Novo chamado #${c.id}: ${assunto}`);
+    if(scheduled) await audit(conn,c,user.id,'agendamento',null,null,scheduled+' (Brasília)');
+    await notifyTeam(conn,c.id,'novo',`${scheduled?'Chamado agendado para '+scheduled+' (Brasília)':'Novo chamado'} #${c.id}: ${assunto}`);
     if(tec) await notify(conn,tec,c.id,'atribuido',`Chamado #${c.id} atribuído a você.`);
     return c.id;
 }
@@ -72,6 +77,19 @@ chamados.post('/:id/acoes',async(req,res)=>{
   const b=req.body??{};const action=text(b.acao,'Ação',40);
   await transaction(async conn=>{
     const c=await ticket(conn,req.params.id,req.user,true);const team=req.user.perfil!=='usuario';
+    if(action==='agendar'){
+      if(req.user.id!==c.usuario_id && req.user.perfil!=='admin') fail(403,'Somente o solicitante ou administrador pode alterar o agendamento.');
+      if(c.status!=='aberto'||c.atendente_id) fail(409,'Só é possível agendar chamados em espera e sem técnico.');
+      if(c.sla_pausado_em) fail(409,'Retome o SLA antes de alterar o agendamento.');
+      if(!Object.hasOwn(b,'agendado_para')) fail(400,'Informe a nova data ou cancele explicitamente o agendamento.');
+      const scheduled=scheduleDate(b.agendado_para);const [hr,hs]=sla(c.urgencia);
+      if(!scheduled && !c.agendado) fail(409,'Este chamado não tem um agendamento pendente.');
+      await run('UPDATE chamados SET agendado_para=?,sla_primeira_resposta_em=DATE_ADD(COALESCE(?,NOW()),INTERVAL ? HOUR),sla_resolucao_em=DATE_ADD(COALESCE(?,NOW()),INTERVAL ? HOUR) WHERE id=?',[scheduled,scheduled,hr,scheduled,hs,c.id],conn);
+      await audit(conn,c,req.user.id,scheduled?'agendamento':'cancelamento_agendamento',null,null,scheduled?scheduled+' (Brasília)':'Disponível para atendimento agora');
+      await notifyTeam(conn,c.id,'agendamento',`Chamado #${c.id}: ${scheduled?'agendado para '+scheduled+' (Brasília)':'disponível para atendimento agora'}.`);
+      return;
+    }
+    if(c.agendado && action!=='responder') fail(409,'O chamado será liberado para atendimento no horário agendado.');
     if(['avaliar','revisar_avaliacao'].includes(action)) {
       if(req.user.id!==c.usuario_id || req.user.perfil!=='usuario') fail(403,'Somente o solicitante pode avaliar.');
       if(action==='avaliar'){
@@ -135,8 +153,13 @@ chamados.put('/:id',allow('admin'),async(req,res)=>{
     const autor=id(b.usuario_id??c.usuario_id);let tec=b.atendente_id===undefined?c.atendente_id:(b.atendente_id?id(b.atendente_id):null);if(status==='aberto') tec=null;
     if(tec===autor) fail(400,'O solicitante não pode ser o técnico responsável pelo próprio chamado.');
     if(status==='andamento'&&!tec) fail(400,'Chamado em andamento precisa de técnico.');await technician(conn,tec);
+    if(c.agendado && (status!=='aberto'||tec)) fail(409,'Cancele o agendamento antes de iniciar o atendimento.');
     if(!(await rows('SELECT id FROM usuarios WHERE id=? AND ativo=1',[autor],conn)).length) fail(400,'Solicitante inválido.');
     await run(`UPDATE chamados SET usuario_id=?,assunto=?,descricao=?,setor=?,categoria=?,urgencia=?,status=?,atendente_id=?,resolvido_em=IF(?='resolvido',COALESCE(resolvido_em,NOW()),NULL) WHERE id=?`,[autor,assunto,descricao,setor,categoria,urgencia,status,tec,status,c.id],conn);
+    if(c.agendado){
+      const [hr,hs]=sla(urgencia);
+      await run('UPDATE chamados SET sla_primeira_resposta_em=DATE_ADD(agendado_para,INTERVAL ? HOUR),sla_resolucao_em=DATE_ADD(agendado_para,INTERVAL ? HOUR) WHERE id=?',[hr,hs,c.id],conn);
+    }
     if(c.status==='resolvido'&&status!=='resolvido'){
       const [hr,hs]=sla(urgencia);await run('UPDATE chamados SET reaberturas=reaberturas+1,primeira_resposta_em=NULL,sla_pausado_em=NULL,sla_pausado_segundos=0,sla_primeira_resposta_em=DATE_ADD(NOW(),INTERVAL ? HOUR),sla_resolucao_em=DATE_ADD(NOW(),INTERVAL ? HOUR) WHERE id=?',[hr,hs,c.id],conn);await notify(conn,autor,c.id,'reaberto',`Chamado #${c.id} reaberto.`);
     }

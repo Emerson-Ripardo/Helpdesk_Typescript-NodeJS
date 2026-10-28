@@ -6,7 +6,16 @@ export const statuses = ['aberto', 'andamento', 'resolvido'] as const;
 export type Perfil = typeof perfis[number];
 export type Prioridade = typeof prioridades[number];
 export interface User { id: number; nome: string; email: string; perfil: Perfil; setor: string | null; ativo: number; pontos: number; }
-export interface Ticket { id: number; usuario_id: number; atendente_id: number | null; assunto: string; descricao: string; setor: string; categoria: string; urgencia: Prioridade; status: typeof statuses[number]; sla_pausado_em: string | null; resolvido_em: string | null; }
+export interface Ticket { id: number; usuario_id: number; atendente_id: number | null; assunto: string; descricao: string; setor: string; categoria: string; urgencia: Prioridade; status: typeof statuses[number]; sla_pausado_em: string | null; resolvido_em: string | null; agendado_para: string | null; agendado: number; }
+// datetime-local is interpreted in Brasília, regardless of the server's timezone.
+export function scheduleDate(value: unknown): string | null {
+  if(value==null || value==='') return null;
+  if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) fail(400,'Informe uma data e horário válidos para o agendamento.');
+  const instant=new Date(value+':00-03:00');
+  if(!Number.isFinite(instant.getTime()) || new Date(instant.getTime()-10800000).toISOString().slice(0,16)!==value || Number(value.slice(0,4))<1000 || Number(value.slice(0,4))>9999) fail(400,'Data de agendamento inválida.');
+  if(instant.getTime()<=Date.now()) fail(400,'O agendamento deve ser em uma data e horário futuros (horário de Brasília).');
+  return value.replace('T',' ')+':00';
+}
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export function fail(status: number, message: string): never { throw new HttpError(status, message); }
 export function text(value: unknown, field: string, max = 4000, required = true): string {
