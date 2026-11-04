@@ -1,87 +1,99 @@
-# Helpdesk com React e TypeScript
+# Helpdesk com PHP e React
 
-Migração do projeto PHP de `C:\xampp\htdocs\Helpdesk` para `C:\Users\Servidor\helpdesk-backend`, com API em Node.js/Express, MySQL/MariaDB e front em **React + TypeScript + Vite**. O projeto PHP original foi preservado. A interface React reutiliza as logos, as cores e os estilos do original, com menu lateral no desktop, navegação inferior no celular e tabelas que viram cartões em telas pequenas.
+API em **PHP 8.2+ / PDO MySQL** e interface em **React + TypeScript + Vite**. O banco original `helpdesk`, as contas, senhas, sessões e chamados existentes continuam em uso. O projeto PHP antigo em `C:\xampp\htdocs\Helpdesk` permanece separado.
 
-## Testar agora neste computador
+## Iniciar neste computador
 
-O `.env` utiliza a porta **3001** e o banco original **helpdesk**, compartilhado com o projeto PHP. A porta 3000 já estava ocupada por outro servidor. Para ativar o login em Node.js, foi acrescentada a tabela `sessoes`. Os usuários, senhas e chamados existentes foram mantidos. Entre com as mesmas credenciais utilizadas no Helpdesk original.
-
-1. No XAMPP, inicie **MySQL**. O Apache não é necessário para esta versão.
-2. Abra o PowerShell:
+1. No XAMPP, inicie **MySQL**.
+2. Abra o PowerShell e execute:
 
    ```powershell
    cd C:\Users\Servidor\helpdesk-backend
-   npm install
    npm run dev
    ```
 
-3. Acesse **http://127.0.0.1:5173** para desenvolver o React. O comando inicia a API na porta **3001** e o Vite na porta **5173**, com atualização automática das telas. Se os serviços já estiverem em execução, basta abrir o endereço. Para encerrar os dois processos iniciados no terminal, use `Ctrl+C`.
+3. Acesse **http://localhost:5173**. O comando inicia PHP na porta **3001** e Vite na porta **5173**. Mantenha o terminal aberto; `Ctrl+C` encerra os serviços.
 
-Após `npm run build`, a API também serve a versão compilada do front em **http://localhost:3001**. Esse é o endereço utilizado com `npm start`; nesse modo não é necessário iniciar o Vite.
+O iniciador encontra automaticamente `C:\xampp\php\php.exe`. Para outro local, configure `PHP_BINARY` no ambiente ou no `.env`. PHP deve ter `pdo_mysql` e `mbstring`; o XAMPP desta instalação já possui essas extensões. Node.js 24+ é usado pelas ferramentas do React e pelos testes; a API e toda a lógica de negócio são executadas em PHP.
 
-### Acessar pelo celular na rede local
+### Usar o React compilado
 
-O Vite aceita conexões da rede local na porta 5173. Mantenha `npm run dev` em execução e conecte o celular à mesma rede do computador. No navegador do celular, use `http://IP-DO-COMPUTADOR:5173`. Para descobrir o IPv4 do adaptador conectado, execute `ipconfig` no computador. O endereço pode mudar quando a conexão for renovada. Se o Windows solicitar acesso de rede para o Node.js, permita na rede privada utilizada para o teste. Redes de convidados ou com isolamento entre dispositivos podem impedir a conexão.
+```powershell
+npm run build
+npm start
+```
 
-As contas abaixo são criadas por `db:seed` **somente para instalações de demonstração**. Elas não substituem as contas do banco original. Não execute `db:seed` no banco original apenas para testar o login; use uma instalação separada para demonstração.
-
-| Perfil | E-mail | Senha de demonstração |
-| --- | --- | --- |
-| Administrador | admin@helpdesk.local | Senha@123 |
-| Técnico | rafael@helpdesk.local | Senha@123 |
-| Usuário | marina@helpdesk.local | Senha@123 |
-
-As contas de demonstração são apenas para testes locais. Troque suas senhas antes de disponibilizar o sistema a outras pessoas.
-
-## Instalar do zero
-
-Requer **Node.js 24 ou superior** (com npm) e MySQL/MariaDB. Foi validado com Node 24 e MariaDB 10.4 do XAMPP.
+Acesse **http://localhost:3001**. Para servir a versão compilada sem Node.js em execução, utilize diretamente o PHP:
 
 ```powershell
 cd C:\Users\Servidor\helpdesk-backend
-npm ci
-Copy-Item .env.example .env  # somente se ainda não houver .env
-# Edite .env com os dados do seu MySQL.
-# Para esta instalação de demonstração, use um banco separado:
-# DB_NAME=helpdesk_typescript
-npm run db:seed
-npm run dev
+& 'C:\xampp\php\php.exe' -d display_errors=0 -d display_startup_errors=0 -S 0.0.0.0:3001 -t public public/router.php
 ```
 
-`npm run db:setup` cria o banco indicado por `DB_NAME`, as tabelas, os campos faltantes e a tabela de sessões. Pode ser repetido. `npm run db:seed` também cria as três contas de demonstração se seus e-mails ainda não existirem; não redefine senhas de contas existentes. O usuário do MySQL precisa de permissões para criar o banco/tabelas e alterar a estrutura.
+`npm start` é apenas um atalho que inicia esse processo PHP. `npm run build:web` atualiza o React compilado em `dist-web/`. O servidor PHP é para desenvolvimento e testes locais; para hospedar, use Apache/Nginx com PHP e a pasta pública descrita abaixo.
 
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` e `PORT` ficam no `.env`. O arquivo não deve ser versionado. A configuração padrão usa o horário de São Paulo (UTC−03:00), como o projeto original.
+### Celular e outros computadores
 
-## Abrir vários chamados de uma vez
+Na mesma rede, acesse `http://IP-DO-SERVIDOR:5173` durante o desenvolvimento ou `http://IP-DO-SERVIDOR:3001` com o React compilado. Consulte o IPv4 do adaptador conectado usando `ipconfig`; não use `localhost` no outro dispositivo. Se o Windows solicitar acesso de rede para PHP/Node, permita na rede local utilizada. Redes com isolamento entre dispositivos podem bloquear a conexão.
 
-Em **Novo chamado**, clique em **Abrir vários chamados**. Preencha assunto, descrição, setor e prioridade de cada item. Use **Adicionar outro chamado**, **Duplicar** e **Remover** para montar o grupo, com limite de 20 chamados por envio. Administradores também podem escolher o solicitante do grupo.
+## Banco de dados
 
-Clique em **Abrir N chamados** para enviar. Cada chamado recebe seu próprio número, histórico e notificações. Se algum item for inválido, nenhum chamado do grupo será salvo; corrija o item indicado e tente novamente. Ao finalizar, a confirmação oferece um link para cada chamado criado.
+O `.env` configura `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT` e `SESSION_HOURS`. O banco padrão é **helpdesk**, compartilhado com o sistema original. A conexão está em **php/bootstrap.php**, na função `db()`; todas as consultas usam PDO e parâmetros preparados. Datas e horários seguem Brasília.
 
-## Agendar chamados
+**Não é necessário executar instalação ou seed para usar o banco existente.** A troca de linguagem não exige recriar nem copiar o banco. Senhas bcrypt PHP (`$2y$`) e Node (`$2b$`) são compatíveis com `password_verify`; os tokens existentes continuam válidos na tabela `sessoes`.
 
-Em **Novo chamado**, marque **Agendar para uma data e horário** e preencha a data e o horário de Brasília. Na abertura em grupo, cada chamado pode ter seu próprio agendamento. Datas passadas ou inválidas são recusadas.
+Para conferir a conexão: **http://localhost:3001/banco** ou **http://localhost:3001/api/health**. A resposta identifica `backend: PHP`.
 
-O chamado é salvo imediatamente com identificação **Agendado**, mas fica separado da fila disponível até o horário escolhido. O prazo de atendimento (SLA) parte desse horário. A disponibilidade é calculada no banco a cada consulta, sem depender de cron ou de um processo estar ativo na hora exata; as telas abertas atualizam no horário de liberação. Na fila, consulte **Próximos agendamentos**, ou filtre **Disponibilidade → Agendados** na lista de chamados.
+### Instalação em outro ambiente
 
-Nos detalhes, o solicitante ou administrador pode **Alterar agendamento** ou **Cancelar agendamento e liberar agora**, enquanto o chamado estiver em espera e sem técnico. Toda alteração fica no histórico e notifica a equipe. Após um técnico assumir, o agendamento não pode ser alterado.
+```powershell
+npm ci
+Copy-Item .env.example .env  # apenas quando .env ainda não existir
+# Edite .env conforme o MySQL desse ambiente.
+npm run db:setup
+npm run build
+npm start
+```
 
-A instalação atual já recebeu a migração. Em outra instalação existente, execute `npm run db:agendamento` antes de iniciar a versão atualizada. O comando acrescenta somente o campo opcional `chamados.agendado_para` e seu índice; pode ser repetido e não recria usuários ou chamados. Novas instalações também recebem o campo em `db:setup`.
+`db:setup` cria tabelas e campos ausentes e pode ser repetido. Não redefine senhas existentes. `db:agendamento` prepara somente o campo de agendamento em uma instalação anterior. Para dados de demonstração, escolha **outro banco**, como `helpdesk_demo`, e use `npm run db:seed`. O seed recusa o banco original `helpdesk`.
 
-## Roteiro manual
+## Recursos preservados
 
-1. Entre como **usuário** e abra um chamado com assunto, setor, prioridade e descrição. A abertura não solicita categoria; o backend mantém o valor padrão `Software` para compatibilidade com o banco existente.
-2. Saia e entre como **técnico**. Abra o chamado e clique em **Assumir chamado**. Envie uma resposta e conclua o atendimento. A conclusão credita 20/30/50 pontos para prioridade baixa/média/alta.
-3. Entre novamente como usuário: confira a resposta e as notificações. Nos chamados concluídos, clique em **Avaliar** na lista ou em **Avaliar atendimento** no topo dos detalhes. O atalho leva ao cartão **Avalie o atendimento**, logo após a conversa, com notas de 1 a 5 e comentário opcional. É possível atualizar a avaliação ou solicitar revisão.
-4. Entre como **administrador**: confira o painel, cadastre/edite usuários, transfira chamados, pause/retome o SLA, reabra chamados e confira o histórico.
-5. Em **Demandas fixas**, publique uma atividade. Entre como técnico do mesmo setor, assuma e conclua. Essas demandas não geram pontos.
-6. Abra **Ranking** e **Relatórios**; filtre o período, exporte CSV e use **Imprimir / salvar PDF**. As médias de avaliação são gerais; os indicadores de chamados respeitam o período.
+- Login, sessão de 8 horas por padrão, logout, perfis e limitação de tentativas de login.
+- Chamados: abertura, pesquisa, filtros, respostas, assumir, transferir, escalonar, concluir, editar, excluir e reabrir.
+- O solicitante não pode assumir o próprio chamado, mesmo sendo técnico ou administrador. A criação não exige categoria; o padrão interno continua `Software`.
+- **Novo chamado → Abrir vários chamados**: até 20 itens independentes por envio. É possível adicionar, duplicar e remover. O lote inteiro é revertido se algum item falhar.
+- **Agendar para uma data e horário**: na abertura individual ou em cada item do lote. Os agendados aparecem separados da fila até o horário de Brasília selecionado; o SLA parte desse horário. A disponibilidade é calculada no banco, sem tarefa externa. As telas atualizam no momento da liberação.
+- O solicitante ou administrador pode alterar ou cancelar o agendamento nos detalhes enquanto o chamado estiver em espera e sem técnico.
+- Avaliação em destaque na lista e no detalhe do chamado concluído, atualização da nota e revisão administrativa.
+- SLA, notificações, histórico, pontos, ranking, demandas por setor, relatórios CSV e impressão.
+- Visual React existente, layout mobile, temas e navegação preservados.
 
-Um usuário só pode acessar seus próprios chamados; técnicos e administradores acessam a fila. Demandas e ranking são restritos à equipe, como nas rotas PHP. Demandas ficam limitadas ao setor do perfil, exceto para administradores.
+Apenas o técnico responsável pode concluir. Conclusão simultânea não duplica pontos. Demandas fixas não geram pontos. Usuários comuns acessam apenas seus próprios chamados; a equipe acessa a fila. Mudanças de senha e desativação revogam sessões.
 
-O solicitante não pode assumir o próprio chamado, mesmo sendo técnico ou administrador. A interface oculta o botão de assumir nesses casos e exclui o solicitante das opções de técnico; a API também bloqueia tentativas pela abertura, transferência e edição administrativa.
+## Organização
 
-## Testes automatizados
+| Arquivo/pasta | Responsabilidade |
+| --- | --- |
+| `public/router.php` | Entrada HTTP, roteamento, JSON, erros e entrega dos arquivos React |
+| `php/bootstrap.php` | Configuração, conexão PDO, autenticação, validações, SLA, auditoria, notificações e CSV |
+| `php/auth.php` | Login, consulta de sessão e logout |
+| `php/chamados.php` | Chamados, ações, abertura em grupo e agendamento |
+| `php/usuarios.php` | Gestão administrativa de usuários |
+| `php/demandas.php` | Demandas fixas por setor |
+| `php/operacoes.php` | Painel, notificações, ranking, relatórios e revisões |
+| `php/console.php` | Instalação, migração de agendamento e verificação de SLA |
+| `web/` | Frontend React e TypeScript |
+| `scripts/` | Atalhos para iniciar PHP e conferir sintaxe |
+| `tests/php-unit.php` | Testes de regras em PHP, sem banco |
+| `tests/integration.test.ts` | Testes HTTP da API PHP em banco separado |
+| `tests/support/database.ts` | Acesso ao banco somente para preparar e limpar os testes |
+| `storage/login/` | Controle de tentativas de login, fora da pasta pública |
+| `database/backups/` | Backups locais, ignorados pelo Git |
+
+O backend Node/Express foi retirado do código ativo. Uma cópia anterior dos fontes, testes e documentação está preservada em `database/backups/backend-node-antes-php-20261103-133033.zip`. Não é necessária para executar o PHP.
+
+## Testes
 
 ```powershell
 npm run typecheck
@@ -90,58 +102,16 @@ npm run test:integration
 npm run test:web
 ```
 
-- `typecheck`: verifica os tipos do backend e da interface.
-- `test`: compila e executa 4 testes unitários de validação, SLA, pontos, tokens e CSV.
-- `test:integration`: compila e executa 18 cenários HTTP com MariaDB real, incluindo agendamento, liberação por horário, autorização para reagendar, abertura em lote, reversão completa em caso de erro, abertura sem categoria, bloqueio de atendimento ao próprio chamado, autorização, chamados concorrentes, conclusão sem pontos duplicados, SLA, avaliações, revisões, notificações, usuários, demandas e logout.
-- `test:web`: verifica o carregamento dos módulos no Vite e o encaminhamento das rotas da API, sem precisar de MySQL. Evita que o arquivo `web/api.ts` seja confundido com uma requisição ao backend.
+- `typecheck`: tipos do React e da configuração Vite.
+- `npm test`: sintaxe PHP e testes de validação, UTF-8, SLA, pontos, datas, CSV, bcrypt e tokens.
+- `test:integration`: compila o React, prepara o banco isolado e testa 18 fluxos reais contra o servidor **PHP**, incluindo autorização, agendamento, lote transacional, concorrência, avaliações, pontos, relatórios, usuários e logout.
+- `test:web`: confirma que o Vite carrega `web/api.ts` e encaminha somente as rotas reais `/api` para o backend.
 
-O teste de integração força o banco **helpdesk_typescript_test**, independentemente do `DB_NAME` no `.env`, e utiliza as credenciais MySQL configuradas. Cria e remove somente os registros de teste da execução; o banco vazio permanece disponível. O banco original `helpdesk` e o banco de demonstração não são usados por esses testes.
+A integração força **helpdesk_typescript_test** independentemente do `.env`, mantendo o mesmo nome do ambiente de testes anterior. O banco original não é usado por esses testes. `mysql2` e `bcryptjs` são dependências **de desenvolvimento**, usadas apenas para os registros de teste; a aplicação PHP não utiliza essas bibliotecas.
 
-Para executar a versão compilada:
+## API
 
-```powershell
-npm run build
-npm start
-```
-
-No modo `dev`, alterações em `web/` aparecem automaticamente pelo Vite (porta 5173), e alterações em `src/` reiniciam a API. Para atualizar a versão compilada na porta 3001, execute `npm run build:web` e atualize o navegador. O resultado do front fica em `dist-web/`, e o backend compilado fica em `dist/`.
-
-Comandos separados: `npm run dev:api` inicia só a API; `npm run dev:web` inicia só o React. `vite.config.ts` encaminha `/api` e `/banco` da porta 5173 para a porta definida em `PORT` no `.env`.
-
-## Organização do front React
-
-| Arquivo | Responsabilidade |
-| --- | --- |
-| `web/main.tsx` | Entrada do React e tratamento de erros de renderização |
-| `web/App.tsx` | Login, sessão, tema, layout, navegação e seleção de páginas |
-| `web/components.tsx` | Campos, formulários, cartões, tabelas, indicadores e relógios de SLA |
-| `web/pages.tsx` | Painel, fila, lista, criação e detalhe de chamados |
-| `web/ticket-schedule.tsx` | Campos, detalhes e atualização automática dos agendamentos |
-| `web/bulk-tickets.tsx` | Formulário para abertura de vários chamados em um envio |
-| `web/admin-pages.tsx` | Usuários, demandas, ranking, notificações e relatórios |
-| `web/api.ts` | Requisições autenticadas, tokens e exportação CSV |
-| `web/state.tsx` | Contexto compartilhado e hooks de carregamento/navegação |
-| `web/types.ts` | Tipos dos dados utilizados pelas telas |
-| `web/styles.css` | Adaptações do visual original e regras para celular |
-| `web/index.html` | Documento de entrada do Vite |
-
-Os estilos originais ficam em `public/assets/style.css` e `public/assets/extra.css`; os comportamentos são componentes e hooks React, sem a antiga montagem de telas por `innerHTML`. O menu "Mais" do celular oferece todas as páginas, com diálogo nativo, foco contido e fechamento por Escape. Os formulários exibem erros, contador de texto e estado de envio. O tema é guardado em `localStorage`; a sessão continua usando o token da API em `sessionStorage`.
-
-## Testar a API no PowerShell
-
-```powershell
-Invoke-RestMethod http://localhost:3001/api/health
-
-$login = Invoke-RestMethod http://localhost:3001/api/auth/login `
-  -Method Post -ContentType 'application/json' `
-  -Body (@{ email='admin@helpdesk.local'; senha='Senha@123' } | ConvertTo-Json)
-
-$headers = @{ Authorization = "Bearer $($login.token)" }
-Invoke-RestMethod http://localhost:3001/api/chamados -Headers $headers
-Invoke-RestMethod http://localhost:3001/api/painel -Headers $headers
-```
-
-Também pode usar Postman/Insomnia. O login devolve `token` e `usuario`. Envie `Authorization: Bearer TOKEN` nas rotas protegidas. O token fica em `sessionStorage` na interface; no banco só é armazenado seu SHA-256, com validade padrão de 8 horas. Logout, desativação e alteração de senha revogam as sessões. Hashes bcrypt PHP (`$2y$`, `$2b$`) são compatíveis.
+As rotas foram preservadas para manter o contrato com o React. Envie `Authorization: Bearer TOKEN` nas rotas protegidas; o token é devolvido pelo login e guardado em `sessionStorage` pelo frontend. No banco, somente o SHA-256 do token é armazenado.
 
 | Método e rota | Finalidade |
 | --- | --- |
@@ -149,55 +119,21 @@ Também pode usar Postman/Insomnia. O login devolve `token` e `usuario`. Envie `
 | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` | Autenticação |
 | `GET /api/config` | Setores, categorias, prioridades e status |
 | `GET/POST /api/chamados` | Listar / criar chamados |
-| `POST /api/chamados/lote` | Criar de 1 a 20 chamados em uma transação; corpo `{ chamados: [...] }`, resposta `{ ids, total }` |
+| `POST /api/chamados/lote` | Criar 1 a 20 chamados em transação; `{ chamados: [...] }` → `{ ids, total }` |
 | `GET/PUT/DELETE /api/chamados/:id` | Detalhar / editar / excluir; edição e exclusão só para admin |
-| `POST /api/chamados/:id/acoes` | Ação no chamado |
-| `GET /api/usuarios/tecnicos` | Técnicos ativos para transferências |
-| `GET/POST /api/usuarios`, `PUT/DELETE /api/usuarios/:id` | Gestão de usuários por admin |
+| `POST /api/chamados/:id/acoes` | Responder, assumir, resolver, transferir, escalonar, pausar SLA, avaliar, revisar ou agendar |
+| `GET /api/usuarios/tecnicos` | Técnicos ativos |
+| `GET/POST /api/usuarios`, `PUT/DELETE /api/usuarios/:id` | Gestão de usuários |
 | `GET/POST /api/demandas`, `POST /api/demandas/:id/acoes` | Demandas fixas |
-| `GET /api/notificacoes`, `POST /api/notificacoes/ler`, `POST /api/notificacoes/:id/ler` | Notificações e leitura |
-| `GET /api/painel`, `GET /api/ranking?ver=tecnicos`, `GET /api/ranking?ver=setores` | Indicadores e ranking mensal |
-| `GET /api/relatorios?inicio=2026-10-01&fim=2026-10-31&formato=csv` | Relatório admin (sem `formato=csv`, retorna JSON) |
-| `POST /api/avaliacoes/revisoes/:id` | Admin decide revisão com `decision: aceita` ou `recusada` |
+| `GET /api/notificacoes`, `POST /api/notificacoes/ler`, `POST /api/notificacoes/:id/ler` | Notificações |
+| `GET /api/painel`, `GET /api/ranking?ver=tecnicos`, `GET /api/ranking?ver=setores` | Indicadores e ranking |
+| `GET /api/relatorios?inicio=2026-11-01&fim=2026-11-30&formato=csv` | Relatório administrativo; sem formato, retorna JSON |
+| `POST /api/avaliacoes/revisoes/:id` | Decisão administrativa de revisão |
 
-Nas ações de chamado, envie `acao`: `responder` (`mensagem`), `assumir`, `resolver`, `transferir` (`novo_tecnico_id` e/ou `equipe`, `motivo_transferencia`), `escalonar` (`motivo_escalonamento`), `pausar_sla`, `avaliar` (`nota`, `comentario`) ou `revisar_avaliacao` (`motivo_revisao`). Demandas aceitam `assumir` e `concluir`.
+A abertura aceita `agendado_para: AAAA-MM-DDTHH:mm` em Brasília. Para reagendar, envie `acao: agendar` e a nova data na rota de ações; para cancelar um agendamento pendente, envie `agendado_para: null`. Filtros da lista: `q`, `status`, `setor`, `urgencia`, `categoria`, `meus=1`, `agendados=1` ou `agendados=0`.
 
-A abertura individual e cada item do lote aceitam `agendado_para` no formato `AAAA-MM-DDTHH:mm`, em Brasília. Para reagendar, envie `acao: agendar` e `agendado_para` na rota de ações. Para cancelar um agendamento pendente, envie `agendado_para: null`. A listagem aceita `agendados=1` (futuros) ou `agendados=0` (liberados).
+## Apache / hospedagem PHP
 
-A listagem de chamados aceita `q`, `status`, `setor`, `urgencia`, `categoria` e `meus=1` (chamados atribuídos ao usuário atual). Chamados e demandas retornam até 500 registros recentes; notificações, até 200. Os relatórios abrangem todos os chamados do período.
+Compile o React e configure a raiz pública do site no Apache como **C:/Users/Servidor/helpdesk-backend/public**, com `mod_rewrite` e `AllowOverride All`. O `.htaccess` encaminha as requisições para `router.php`, que entrega somente os recursos permitidos e as rotas da API. A raiz do projeto, `.env`, SQL, código PHP e backups não devem ficar expostos como arquivos estáticos. Mantenha `php/`, `dist-web/`, `public/` e `.env` nas posições relativas atuais.
 
-## Banco legado e arquivos migrados
-
-| Origem PHP | Implementação TypeScript |
-| --- | --- |
-| `auth/`, `includes/auth.php` | `src/routes/auth.ts`, `src/lib/auth.ts` |
-| `includes/config.php` | `src/config/database.ts`, `.env` |
-| `usuario/`, `atendente/`, `chamados/chamado.php`, `Admin/admin_chamado*` | `src/routes/chamados.ts`, `web/pages.tsx` |
-| `Admin/admin_usuarios.php`, `includes/admin_lib.php` | `src/routes/usuarios.ts`, exclusão transacional de chamados |
-| `chamados/demandas.php` | `src/routes/demandas.ts` |
-| `Admin/admin.php`, `Admin/relatorios.php`, ranking e notificações | `src/routes/operacoes.ts` |
-| `scripts/verificar_sla.php` | `src/scripts/verificar-sla.ts` |
-| Layout e páginas PHP | `web/App.tsx`, `web/components.tsx`, `web/admin-pages.tsx`, `web/styles.css` |
-| Logos, estilos e SQL | `public/assets/`, `database/` |
-
-Os arquivos `.php` não são executados pelo Node. Os links novos usam `/#painel`, `/#chamados`, `/#novo`, `/#usuarios` etc.; URLs antigas com `.php` continuam pertencendo ao projeto XAMPP.
-
-Para usar os dados existentes, primeiro faça backup do banco e importe uma cópia com outro nome pelo phpMyAdmin. Configure `DB_NAME` com o nome da cópia e execute `npm run db:setup`. O script adiciona os campos/tabelas necessários sem importar o dump automaticamente. Se apontar para o banco original, o comando alterará a estrutura dele; prefira uma cópia para validar a migração.
-
-`database/helpdesk-legado.sql` é uma cópia do dump existente, com dados reais antigos. `database/schema.sql` e `database/migrations/` foram preservados como referência. Não importe todos os SQL em sequência: alguns arquivos repetem alterações. Para a versão TypeScript, utilize `db:setup` / `db:seed`.
-
-## SLA e problemas comuns
-
-Os alertas de atraso são gerados ao abrir Notificações. Para verificar por agendamento, execute `npm run sla:check` na pasta do projeto; no Agendador de Tarefas, use essa pasta como diretório inicial. Os alertas não se duplicam por chamado/usuário.
-
-- **`npm` não reconhecido:** abra um terminal novo após instalar Node.js. Neste computador também pode usar `& 'C:\Program Files\nodejs\npm.cmd' run dev`.
-- **PowerShell bloqueia `npm.ps1`:** use `npm.cmd` no lugar de `npm`.
-- **Porta em uso:** altere `PORT` no `.env` e acesse a porta escolhida.
-- **Conexão recusada:** inicie MySQL no XAMPP e confira `DB_HOST`/`DB_PORT`.
-- **Acesso negado ao MySQL:** confira usuário, senha e permissões em `.env`.
-- **Tabela/coluna inexistente:** confira `DB_NAME` e execute `npm run db:setup`.
-- **Login de demonstração falha:** execute `npm run db:seed`; contas que já existiam mantêm suas senhas anteriores.
-
-A configuração entregue é para desenvolvimento local. Antes de hospedar publicamente, configure HTTPS e as credenciais adequadas ao ambiente.
-#   H e l p d e s k _ T y p e s c r i p t - N o d e J S  
- 
+O site deve ser servido na raiz do endereço (por exemplo, um VirtualHost dedicado), pois o React utiliza `/api` e `/assets`. Não foi alterada a configuração do Apache nem o projeto PHP original. A configuração de desenvolvimento continua funcionando sem Apache.

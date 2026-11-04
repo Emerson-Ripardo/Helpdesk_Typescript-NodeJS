@@ -1,0 +1,11 @@
+Options -Indexes
+<IfModule php_module>
+  php_flag display_errors Off
+  php_flag display_startup_errors Off
+  php_flag log_errors On
+</IfModule>
+DirectoryIndex router.php
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# All paths pass through the allowlist in router.php, including static files.
+RewriteRule ^ router.php [END]

@@ -1,13 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { spawn, spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { phpBinary } from '../scripts/php.mjs';
 import bcrypt from 'bcryptjs';
 
 // Always isolated from DB_NAME in the user's .env. Existing Helpdesk data is never used.
 process.env.DB_NAME='helpdesk_typescript_test';
-const {createApp}=await import('../dist/app.js');
-const {default:db,rows,run}=await import('../dist/config/database.js');
-const {setup}=await import('../dist/scripts/setup.js');
+
+const {default:db,rows,run}=await import('./support/database.ts');
+async function setup() { const result=spawnSync(phpBinary,['php/console.php','setup'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},encoding:'utf8',windowsHide:true}); assert.equal(result.status,0,result.stderr || result.stdout); }
 type Json=Record<string,any>;
 test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
   await setup();await setup(); // idempotence
@@ -16,15 +20,29 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
   for(const perfil of ['admin','atendente','atendente','usuario','usuario']){
     const uid=(await run('INSERT INTO usuarios (nome,email,senha_hash,perfil,setor) VALUES (?,?,?,?,?)',[`Teste ${suffix} ${ids.length}`,`${suffix}-${ids.length}@teste.local`,hash,perfil,'Suporte de T.I'])).insertId;ids.push(uid);
   }
-  const server=createApp().listen(0,'127.0.0.1');await once(server,'listening');const address=server.address();assert.ok(address&&typeof address==='object');const base=`http://127.0.0.1:${address.port}`;
+  async function startPhp() {
+    const reservation=createServer().listen(0,'127.0.0.1');await once(reservation,'listening');const address=reservation.address();assert.ok(address&&typeof address==='object');const port=address.port;await new Promise<void>(done=>reservation.close(()=>done()));
+    const server=spawn(phpBinary,['-d','display_errors=0','-d','display_startup_errors=0','-S',`127.0.0.1:${port}`,'-t','public','public/router.php'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},stdio:['ignore','ignore','pipe'],windowsHide:true});
+    let serverLog='';server.stderr.on('data',data=>{serverLog+=data;});const base=`http://127.0.0.1:${port}`;
+    let ready=false;for(let attempt=0;attempt<80;attempt++){try {if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{} if(server.exitCode!==null)break;await delay(50);}
+    if(!ready)server.kill();assert.ok(ready,serverLog);return {server,base};
+  }
+  const firstServer=await startPhp();let secondServer;
+  try {secondServer=await startPhp();} catch(error){firstServer.server.kill();throw error;}
+  const servers=[firstServer,secondServer];const base=firstServer.base;let nextServer=0;
   async function request(path:string,method='GET',body?:Json,role=0){
-    const response=await fetch(base+'/api'+path,{method,headers:{...(tokens[role]?{Authorization:`Bearer ${tokens[role]}`}:{ }),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    // Alternate independent PHP processes to exercise DB locks and shared sessions.
+    const response=await fetch(servers[nextServer++ % servers.length]!.base+'/api'+path,{method,headers:{...(tokens[role]?{Authorization:`Bearer ${tokens[role]}`}:{ }),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
     const result=response.status===204?null:await response.json() as Json;return {status:response.status,data:result as Json};
   }
   let cid:number;let did:number;let extra:number|undefined;
   try{
     await t.test('página web, saúde, login, sessão e bloqueios por perfil',async()=>{
       assert.equal((await fetch(base)).status,200);assert.equal((await request('/health')).status,200);
+      assert.equal((await request('/health')).data.backend,'PHP');
+      for(const path of ['/.env','/php/bootstrap.php','/database/schema.sql','/storage/login/test.json']) assert.equal((await fetch(base+path)).status,404);
+      for(const body of ['{','[]','null']) assert.equal((await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body})).status,400);
+      assert.equal((await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:'x'.repeat(262145)})})).status,413);
       assert.equal((await request('/chamados')).status,401);
       assert.equal((await request('/auth/login','POST',{email:`${suffix}-0@teste.local`,senha:'errada'})).status,401);
       for(let i=0;i<ids.length;i++){
@@ -215,6 +233,6 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
     await run('DELETE FROM demandas_fixas WHERE titulo=?',[`Demanda ${suffix}`]);
     await run('DELETE FROM auditoria_admin WHERE ator_id=?',[ids[0]]);
     await run('DELETE FROM usuarios WHERE id=?',[ids[0]]);
-    await new Promise<void>((resolve,reject)=>server.close(e=>e?reject(e):resolve()));await db.end();
+    await Promise.all(servers.map(async({server})=>{server.kill();await once(server,'exit');}));await db.end();
   }
 });
