@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 namespace Helpdesk;
+function releaseAssignments(int $uid): void {
+    query("UPDATE chamados SET status='aberto',atendente_id=NULL WHERE atendente_id=? AND status='andamento'",[$uid]);
+    query("UPDATE demandas_fixas SET status='aberta',atendente_id=NULL,assumida_em=NULL WHERE atendente_id=? AND status='andamento'",[$uid]);
+}
+
 function saveUser(?int $uid,array $b,array $actor): int {
     $name=text($b['nome'] ?? null,'Nome',120);$email=mb_strtolower(text($b['email'] ?? null,'E-mail',160));
     if(!filter_var($email,FILTER_VALIDATE_EMAIL)) fail(400,'E-mail inválido.');
@@ -14,11 +19,13 @@ function saveUser(?int $uid,array $b,array $actor): int {
     $hash=$password!==''?password_hash($password,PASSWORD_BCRYPT,['cost'=>12]):null;
     $creating=$uid===null;
     return transaction(function() use($uid,$name,$email,$role,$sector,$active,$hash,$actor,$creating) {
-        if($uid && !first('SELECT id FROM usuarios WHERE id=? FOR UPDATE',[$uid])) fail(404,'Usuário não encontrado.');
         if($uid) {
+            $previous=first('SELECT perfil,ativo FROM usuarios WHERE id=? FOR UPDATE',[$uid]);
+            if(!$previous) fail(404,'Usuário não encontrado.');
             query('UPDATE usuarios SET nome=?,email=?,perfil=?,setor=?,ativo=? WHERE id=?',[$name,$email,$role,$sector,$active,$uid]);
             if($hash) query('UPDATE usuarios SET senha_hash=? WHERE id=?',[$hash,$uid]);
-            if($hash || !$active) query('DELETE FROM sessoes WHERE usuario_id=?',[$uid]);
+            if($hash || !$active || $role!==$previous['perfil']) query('DELETE FROM sessoes WHERE usuario_id=?',[$uid]);
+            if(!$active || ($role==='usuario' && $previous['perfil']!=='usuario')) releaseAssignments($uid);
         } else {query('INSERT INTO usuarios (nome,email,senha_hash,perfil,setor,ativo) VALUES (?,?,?,?,?,?)',[$name,$email,$hash,$role,$sector,$active]);$uid=(int)db()->lastInsertId();}
         adminAudit($actor['id'],$creating?'usuario_criado':'usuario_atualizado',"Usuário #$uid: $name.");return $uid;
     });
@@ -35,13 +42,13 @@ function userRoutes(string $path,string $method,array $b,array $user): void {
         $uid=id($match[1]);
         if($method==='PUT') jsonResponse(['id'=>saveUser($uid,$b,$user)]);
         if($method==='DELETE') {
-            if($uid===$user['id']) fail(400,'Você não pode excluir a própria conta.');
+            if($uid===$user['id']) fail(400,'Você não pode desativar a própria conta.');
             transaction(function() use($uid,$user) {
                 if(!first('SELECT id FROM usuarios WHERE id=? FOR UPDATE',[$uid])) fail(404,'Usuário não encontrado.');
-                foreach(rows('SELECT id FROM chamados WHERE usuario_id=? FOR UPDATE',[$uid]) as $c) deleteTicket($c['id']);
-                query("UPDATE chamados SET status=IF(status='resolvido','resolvido','aberto'),atendente_id=NULL WHERE atendente_id=?",[$uid]);
-                query('DELETE FROM respostas WHERE usuario_id=?',[$uid]);query('DELETE FROM pontos_historico WHERE usuario_id=?',[$uid]);query('DELETE FROM avaliacao_revisoes WHERE solicitado_por=?',[$uid]);query('DELETE FROM usuarios WHERE id=?',[$uid]);
-                adminAudit($user['id'],'usuario_excluido',"Usuário #$uid excluído.");
+                query('UPDATE usuarios SET ativo=0 WHERE id=?',[$uid]);
+                query('DELETE FROM sessoes WHERE usuario_id=?',[$uid]);
+                releaseAssignments($uid);
+                adminAudit($user['id'],'usuario_desativado',"Usuário #$uid desativado; histórico preservado.");
             });jsonResponse(null,204);
         }
     }

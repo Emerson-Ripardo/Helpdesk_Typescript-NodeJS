@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, Bell, ChartNoAxesCombined, CircleUserRound, Eye, EyeOff, Headset, House, ListTodo, LogOut, Menu, Moon, Plus, ShieldCheck, Sun, Ticket, Trophy, Users, X, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bell, ChartNoAxesCombined, CircleUserRound, Eye, EyeOff, Headset, House, ListTodo, LogOut, Menu, Moon, Plus, ShieldCheck, Star, Sun, Ticket, Trophy, Users, X, type LucideIcon } from 'lucide-react';
 import { api, getToken, navigate, setToken } from './api';
 import { BulkTicketsPage } from './bulk-tickets';
+import { PendingRatings } from './ratings-page';
 import { AppContext, useRoute } from './state';
 import { BootLoading } from './loading';
 import { Empty, Field, initials, labels } from './components';
@@ -19,11 +20,11 @@ function Login({ onLogin, theme, toggle }: { onLogin: (token: string, user: User
 }
 interface NavItem { route: string; label: string; icon: LucideIcon; }
 function linksFor(role: Role): NavItem[] {
-  if (role === 'usuario') return [{ route: 'chamados', label: 'Meus chamados', icon: Ticket }, { route: 'novo', label: 'Novo chamado', icon: Plus }];
+  if (role === 'usuario') return [{ route: 'chamados', label: 'Meus chamados', icon: Ticket }, { route: 'avaliacoes', label: 'Avaliações', icon: Star }, { route: 'novo', label: 'Novo chamado', icon: Plus }];
   if (role === 'atendente') return [{ route: 'fila', label: 'Chamados', icon: Headset }, { route: 'demandas', label: 'Demandas fixas', icon: ListTodo }, { route: 'ranking', label: 'Ranking', icon: Trophy }, { route: 'novo', label: 'Novo chamado', icon: Plus }];
   return [{ route: 'painel', label: 'Painel', icon: House }, { route: 'chamados', label: 'Chamados', icon: Ticket }, { route: 'usuarios', label: 'Usuários e técnicos', icon: Users }, { route: 'fila', label: 'Fila de atendimento', icon: Headset }, { route: 'demandas', label: 'Demandas fixas', icon: ListTodo }, { route: 'relatorios', label: 'Relatórios', icon: ChartNoAxesCombined }, { route: 'ranking', label: 'Ranking', icon: Trophy }];
 }
-const pageInfo: Record<string, [string, string]> = { 'novo-lote': ['Abrir vários chamados', 'Adicione os chamados e envie todos de uma vez.'], painel: ['Painel administrativo', 'Acompanhe a operação e acesse rapidamente as áreas do sistema.'], chamados: ['Chamados', 'Organize as solicitações e acompanhe cada atendimento.'], fila: ['Chamados', 'Assuma o próximo chamado e ajude a resolver.'], novo: ['Novo chamado', 'Conte o que está acontecendo. Quanto mais detalhes, mais rápido resolvemos.'], chamado: ['Detalhes do chamado', 'Conversa, informações e acompanhamento do atendimento.'], usuarios: ['Usuários e técnicos', 'Gerencie os acessos, os perfis e os setores da equipe.'], demandas: ['Demandas fixas', 'Atividades do setor. Assumir é opcional e não gera pontos.'], ranking: ['Ranking', 'Reconhecimento para quem faz a diferença. Pontos ganhos neste mês.'], notificacoes: ['Notificações', 'As novidades dos seus chamados em um só lugar.'], relatorios: ['Relatórios', 'Acompanhe resultados, prazos e a qualidade do atendimento.'] };
+const pageInfo: Record<string, [string, string]> = { avaliacoes: ['Avaliações', 'Encontre os atendimentos concluídos que você pode avaliar.'], 'novo-lote': ['Abrir vários chamados', 'Adicione os chamados e envie todos de uma vez.'], painel: ['Painel administrativo', 'Acompanhe a operação e acesse rapidamente as áreas do sistema.'], chamados: ['Chamados', 'Organize as solicitações e acompanhe cada atendimento.'], fila: ['Chamados', 'Assuma o próximo chamado e ajude a resolver.'], novo: ['Novo chamado', 'Conte o que está acontecendo. Quanto mais detalhes, mais rápido resolvemos.'], chamado: ['Detalhes do chamado', 'Conversa, informações e acompanhamento do atendimento.'], usuarios: ['Usuários e técnicos', 'Gerencie os acessos, os perfis e os setores da equipe.'], demandas: ['Demandas fixas', 'Atividades do setor. Assumir é opcional e não gera pontos.'], ranking: ['Ranking', 'Reconhecimento para quem faz a diferença. Pontos ganhos neste mês.'], notificacoes: ['Notificações', 'As novidades dos seus chamados em um só lugar.'], relatorios: ['Relatórios', 'Acompanhe resultados, prazos e a qualidade do atendimento.'] };
 function Shell({ user, page, unread, children, theme, toggle, logout }: { user: User; page: string; unread: number; children: ReactNode; theme: Theme; toggle: () => void; logout: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null); const links = linksFor(user.perfil); const active = page === 'novo-lote' ? 'novo' : page === 'chamado' ? (user.perfil === 'atendente' ? 'fila' : 'chamados') : page;
   const title = page === 'chamados' && user.perfil === 'usuario' ? 'Meus chamados' : pageInfo[page]?.[0] ?? 'Página não encontrada';
@@ -54,7 +55,8 @@ export default function App() {
   switch (route.page) {
     case 'painel': page = admin ? <DashboardPage /> : <TicketsPage params={route.params} />; break;
     case 'chamados': page = <TicketsPage params={route.params} />; break;
-    case 'fila': page = team ? <QueuePage /> : <TicketsPage params={route.params} />; break;
+    case 'fila': page = team ? <QueuePage params={route.params} /> : <TicketsPage params={route.params} />; break;
+    case 'avaliacoes': page = !team ? <PendingRatings params={route.params} /> : null; break;
     case 'novo': page = <NewTicketPage />; break;
     case 'novo-lote': page = <BulkTicketsPage />; break;
     case 'chamado': page = <TicketPage id={route.params.get('id')} focusRating={route.params.get('avaliar') === '1'} />; break;

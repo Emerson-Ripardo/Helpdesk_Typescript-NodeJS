@@ -9,6 +9,11 @@ import bcrypt from 'bcryptjs';
 
 // Always isolated from DB_NAME in the user's .env. Existing Helpdesk data is never used.
 process.env.DB_NAME='helpdesk_typescript_test';
+process.env.SLA_WORKER_ENABLED='1';
+if(process.env.DB_TEST_USER) {
+  process.env.DB_USER=process.env.DB_TEST_USER;
+  process.env.DB_PASSWORD=process.env.DB_TEST_PASSWORD ?? '';
+}
 
 const {default:db,rows,run}=await import('./support/database.ts');
 async function setup() { const result=spawnSync(phpBinary,['php/console.php','setup'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},encoding:'utf8',windowsHide:true}); assert.equal(result.status,0,result.stderr || result.stdout); }
@@ -112,7 +117,7 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       try {
         for(const createdId of result.data.ids){
           const c=(await request('/chamados/'+createdId,'GET',undefined,3)).data;
-          assert.equal(c.usuario_id,ids[3]);assert.equal(c.status,'aberto');assert.equal(c.atendente_id,null);assert.equal(c.categoria,'Software');assert.ok(c.sla_resolucao_em);assert.equal(c.auditoria[0].acao,'abertura');
+          assert.equal(c.usuario_id,ids[3]);assert.equal(c.status,'aberto');assert.equal(c.atendente_id,null);assert.equal(c.categoria,'Sem categoria');assert.ok(c.sla_resolucao_em);assert.equal(c.auditoria[0].acao,'abertura');
           assert.equal((await request('/chamados/'+createdId,'GET',undefined,4)).status,404);
           const [notifications]=await rows<{n:number}>('SELECT COUNT(*) n FROM notificacoes WHERE chamado_id=?',[createdId]);assert.ok(notifications!.n>0);
         }
@@ -136,7 +141,7 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.equal(result.status,201);
       try {
         const c=(await request('/chamados/'+result.data.id,'GET',undefined,1)).data;
-        assert.equal(c.categoria,'Software');assert.equal(c.usuario_id,ids[1]);
+        assert.equal(c.categoria,'Sem categoria');assert.equal(c.usuario_id,ids[1]);
       } finally { await request('/chamados/'+result.data.id,'DELETE'); }
     });
     await t.test('técnico e administrador não assumem o próprio chamado nem por atribuição',async()=>{
@@ -175,29 +180,80 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'responder',mensagem:'Fechado'},3)).status,409);
     });
     await t.test('avaliação, revisão pelo admin e relatórios CSV',async()=>{
+      const pending='/chamados/avaliacoes-pendentes?pagina=1';
+      assert.ok((await request(pending,'GET',undefined,3)).data.items.some((c:Json)=>c.id===cid));
+      assert.ok(!(await request(pending,'GET',undefined,4)).data.items.some((c:Json)=>c.id===cid));
+      assert.equal((await request(pending)).status,403);
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'avaliar',nota:6},3)).status,400);
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'avaliar',nota:5,comentario:'Resolvido'},3)).status,200);
+      assert.ok(!(await request(pending,'GET',undefined,3)).data.items.some((c:Json)=>c.id===cid));
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'revisar_avaliacao',motivo_revisao:'Corrigir avaliação'},3)).status,200);
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'revisar_avaliacao',motivo_revisao:'Duplicada'},3)).status,409);
       const report=(await request('/relatorios')).data;const rev=report.revisoes.find((r:Json)=>r.chamado_id===cid);assert.ok(rev);
       assert.equal((await request('/avaliacoes/revisoes/'+rev.id,'POST',{decision:'aceita'})).status,200);
       assert.equal((await request('/chamados/'+cid)).data.avaliacao.status,'removida');
       const response=await fetch(base+'/api/relatorios?formato=csv',{headers:{Authorization:`Bearer ${tokens[0]}`}});assert.equal(response.status,200);assert.match(await response.text(),/solicitante/);
+      const period=(await request('/relatorios?criterio=conclusao')).data;
+      assert.ok(period.chamados.some((c:Json)=>c.id===cid));
+      assert.equal(typeof period.media_primeira_resposta_minutos,'number');
       assert.equal((await request('/relatorios?inicio=invalido')).status,400);
     });
     await t.test('reabertura, transferência e escalonamento preservam histórico',async()=>{
-      assert.equal((await request('/chamados/'+cid,'PUT',{status:'aberto'})).status,200);
+      assert.equal((await request('/chamados/'+cid,'PUT',{status:'aberto',urgencia:'media'})).status,200);
       const c=(await request('/chamados/'+cid)).data;assert.equal(c.reaberturas,1);assert.equal(c.atendente_id,null);assert.equal(c.primeira_resposta_em,null);
+      assert.ok((await request('/chamados?visao=fila&pagina=1')).data.items.some((item:Json)=>item.id===cid));
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'transferir',novo_tecnico_id:ids[2],equipe:'Rede',motivo_transferencia:'Especialista de rede'},1)).status,200);
       assert.equal((await request(`/chamados/${cid}/acoes`,'POST',{acao:'escalonar',motivo_escalonamento:'Urgente'},2)).status,200);
+      const escalated=(await request('/chamados/'+cid)).data;
+      assert.equal(escalated.urgencia,'alta');
+      assert.ok(escalated.sla_resolucao_em<c.sla_resolucao_em);
+      assert.ok(!(await request('/chamados?visao=fila&pagina=1')).data.items.some((item:Json)=>item.id===cid));
     });
     await t.test('notificações, alertas de SLA sem duplicação e leitura',async()=>{
       await run('UPDATE chamados SET sla_resolucao_em=DATE_SUB(NOW(),INTERVAL 1 HOUR) WHERE id=?',[cid]);
+      assert.ok((await request('/chamados?visao=sla&pagina=1','GET',undefined,2)).data.items.some((item:Json)=>item.id===cid));
+      assert.ok(!(await request('/chamados?visao=sla&pagina=1','GET',undefined,1)).data.items.some((item:Json)=>item.id===cid));
+      assert.ok(!(await request('/notificacoes','GET',undefined,3)).data.some((x:Json)=>x.chamado_id===cid&&x.tipo==='atrasado'));
+      for(let attempt=0;attempt<2;attempt++) {
+        const check=spawnSync(phpBinary,['php/console.php','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
+        assert.equal(check.status,0,check.stderr);
+      }
       const n=(await request('/notificacoes','GET',undefined,3)).data;assert.ok(n.some((x:Json)=>x.chamado_id===cid&&x.tipo==='atrasado'));
       await request('/notificacoes','GET',undefined,3);
       const [count]=await rows<{n:number}>("SELECT COUNT(*) n FROM notificacoes WHERE usuario_id=? AND chamado_id=? AND tipo='atrasado'",[ids[3],cid]);assert.equal(count!.n,1);
       assert.equal((await request('/notificacoes/ler','POST',{},3)).status,204);
       assert.equal((await request('/notificacoes','GET',undefined,3)).data.filter((n:Json)=>!n.lida_em).length,0);
+    });
+    await t.test('avisos de chamados respeitam o setor dos atendentes, inclusive registros antigos',async()=>{
+      await run("UPDATE usuarios SET setor='Desenvolvimento' WHERE id=?",[ids[2]]);
+      try {
+        const ticket=await request('/chamados','POST',{
+          assunto:`Aviso por setor ${suffix}`,descricao:'Chamado de Desenvolvimento',setor:'Desenvolvimento',
+          usuario_id:ids[3],atendente_id:ids[1],status:'andamento',
+        });
+        assert.equal(ticket.status,201);
+        const ticketId=ticket.data.id;
+        const sent=await rows<{ usuario_id:number; tipo:string }>('SELECT usuario_id,tipo FROM notificacoes WHERE chamado_id=?',[ticketId]);
+        assert.ok(sent.some(notice=>notice.usuario_id===ids[2] && notice.tipo==='novo'));
+        assert.ok(sent.some(notice=>notice.usuario_id===ids[0] && notice.tipo==='novo'));
+        assert.ok(!sent.some(notice=>notice.usuario_id===ids[1]));
+        const old=await run("INSERT INTO notificacoes (usuario_id,chamado_id,tipo,mensagem) VALUES (?,?,'novo','Aviso antigo de outro setor')",[ids[1],ticketId]);
+        const notices=(await request('/notificacoes','GET',undefined,1)).data;
+        assert.ok(notices.some((notice:Json)=>notice.chamado_id===cid));
+        assert.ok(!notices.some((notice:Json)=>notice.chamado_id===ticketId));
+        assert.equal((await request(`/notificacoes/${old.insertId}/ler`,'POST',{},1)).status,404);
+        assert.equal((await request('/notificacoes/ler','POST',{},1)).status,204);
+        const [hidden]=await rows<{ lida_em:string | null }>('SELECT lida_em FROM notificacoes WHERE id=?',[old.insertId]);
+        assert.equal(hidden?.lida_em,null);
+
+        await run('UPDATE chamados SET sla_resolucao_em=DATE_SUB(NOW(),INTERVAL 1 HOUR) WHERE id=?',[ticketId]);
+        const check=spawnSync(phpBinary,['php/console.php','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
+        assert.equal(check.status,0,check.stderr);
+        const late=await rows<{ usuario_id:number }>("SELECT usuario_id FROM notificacoes WHERE chamado_id=? AND tipo='atrasado'",[ticketId]);
+        assert.deepEqual(late.map(notice=>notice.usuario_id).sort(),[ids[0],ids[3]].sort());
+      } finally {
+        await run("UPDATE usuarios SET setor='Suporte de T.I' WHERE id=?",[ids[2]]);
+      }
     });
     await t.test('demandas respeitam o setor e não geram pontos',async()=>{
       const result=await request('/demandas','POST',{titulo:`Demanda ${suffix}`,descricao:'Inspecionar equipamentos',setor:'Desenvolvimento'},1);assert.equal(result.status,201);did=result.data.id;
@@ -217,7 +273,11 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.equal((await request('/usuarios/'+extra,'PUT',{...body,senha:'',ativo:0})).status,200);
       assert.equal((await fetch(base+'/api/auth/me',{headers:{Authorization:`Bearer ${login.data.token}`}})).status,401);
       assert.equal((await request('/usuarios/'+ids[0],'DELETE')).status,400);
-      assert.equal((await request('/usuarios/'+extra,'DELETE')).status,204);extra=undefined;
+      assert.equal((await request('/chamados','POST',{assunto:'Histórico da conta',descricao:'Deve ser preservado',usuario_id:extra})).status,400);
+      assert.equal((await request('/usuarios/'+extra,'PUT',{...body,senha:'',ativo:1})).status,200);
+      const ticket=(await request('/chamados','POST',{assunto:'Histórico da conta',descricao:'Deve ser preservado',usuario_id:extra})).data;
+      assert.equal((await request('/usuarios/'+extra,'DELETE')).status,204);
+      assert.equal((await request('/chamados/'+ticket.id)).data.usuario_id,extra);
     });
     await t.test('excluir chamado devolve pontos; logout revoga token',async()=>{
       assert.equal((await request('/chamados/'+cid,'DELETE')).status,204);
@@ -228,11 +288,16 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
     });
   }finally{
     // Remove only the fixtures created in this run, even after an assertion failure.
-    if(extra)await run('DELETE FROM usuarios WHERE id=?',[extra]);
-    for(const uid of ids.slice(1))await request('/usuarios/'+uid,'DELETE');
-    await run('DELETE FROM demandas_fixas WHERE titulo=?',[`Demanda ${suffix}`]);
-    await run('DELETE FROM auditoria_admin WHERE ator_id=?',[ids[0]]);
-    await run('DELETE FROM usuarios WHERE id=?',[ids[0]]);
-    await Promise.all(servers.map(async({server})=>{server.kill();await once(server,'exit');}));await db.end();
+    try {
+      const fixtureUsers=extra?[...ids,extra]:ids;
+      const placeholders=fixtureUsers.map(()=>'?').join(',');
+      await run(`DELETE p FROM pontos_historico p JOIN chamados c ON c.id=p.chamado_id WHERE c.usuario_id IN (${placeholders})`,fixtureUsers);
+      await run(`DELETE FROM chamados WHERE usuario_id IN (${placeholders})`,fixtureUsers);
+      await run('DELETE FROM demandas_fixas WHERE titulo=?',[`Demanda ${suffix}`]);
+      await run(`DELETE FROM auditoria_admin WHERE ator_id IN (${placeholders})`,fixtureUsers);
+      await run(`DELETE FROM usuarios WHERE id IN (${placeholders})`,fixtureUsers);
+    } finally {
+      await Promise.all(servers.map(async({server})=>{server.kill();await once(server,'exit');}));await db.end();
+    }
   }
 });

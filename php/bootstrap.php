@@ -13,7 +13,7 @@ foreach (is_file(ROOT.'/.env') ? file(ROOT.'/.env', FILE_IGNORE_NEW_LINES) : [] 
     putenv($match[1].'='.$value);
 }
 const SETORES = ['Suporte de T.I','Suporte de T.E','Desenvolvimento','Comunicação','Manutenção/Eletrônica','Fotografia','Gestão de Ativos','Monitoria de Laboratório','Edição','Landing Page'];
-const CATEGORIAS = ['Acesso e senha','Hardware','Rede','Software'];
+const CATEGORIAS = ['Sem categoria','Acesso e senha','Hardware','Rede','Software'];
 const PRIORIDADES = ['baixa','media','alta'];
 const STATUS = ['aberto','andamento','resolvido'];
 class HttpError extends \RuntimeException {
@@ -78,11 +78,19 @@ function authenticate(): array {
     $GLOBALS['tokenHash']=$hash;
     return $user;
 }
-function notify(?int $user,?int $ticket,string $type,string $message): void {
-    if($user) query('INSERT INTO notificacoes (usuario_id,chamado_id,tipo,mensagem) VALUES (?,?,?,?)',[$user,$ticket,$type,mb_substr($message,0,255)]);
+const NOTIFICATION_SECTOR_SCOPE = "(u.perfil<>'atendente' OR u.setor=c.setor)";
+function notify(?int $user,int $ticket,string $type,string $message): void {
+    if(!$user) return;
+    $insert=$type==='atrasado'?'INSERT IGNORE':'INSERT';
+    query("$insert INTO notificacoes (usuario_id,chamado_id,tipo,mensagem)
+        SELECT u.id,c.id,?,? FROM usuarios u JOIN chamados c ON c.id=?
+        WHERE u.id=? AND ".NOTIFICATION_SECTOR_SCOPE,[$type,mb_substr($message,0,255),$ticket,$user]);
 }
 function notifyTeam(int $ticket,string $type,string $message,bool $adminsOnly=false): void {
-    foreach(rows("SELECT id FROM usuarios WHERE ativo=1 AND perfil IN (".($adminsOnly?"'admin'":"'admin','atendente'").')') as $u) notify($u['id'],$ticket,$type,$message);
+    $roles=$adminsOnly?"'admin'":"'admin','atendente'";
+    query("INSERT INTO notificacoes (usuario_id,chamado_id,tipo,mensagem)
+        SELECT u.id,c.id,?,? FROM usuarios u JOIN chamados c ON c.id=?
+        WHERE u.ativo=1 AND u.perfil IN ($roles) AND ".NOTIFICATION_SECTOR_SCOPE,[$type,mb_substr($message,0,255),$ticket]);
 }
 function audit(array $c,int $actor,string $action,?string $status=null,?int $tech=null,?string $details=null): void {
     query('INSERT INTO auditoria_chamados (chamado_id,ator_id,acao,status_anterior,status_novo,tecnico_anterior_id,tecnico_novo_id,detalhes) VALUES (?,?,?,?,?,?,?,?)',[$c['id'],$actor,$action,$c['status'],func_num_args()<4?$c['status']:$status,$c['atendente_id'],func_num_args()<5?$c['atendente_id']:$tech,$details]);
@@ -91,7 +99,7 @@ function adminAudit(int $actor,string $action,string $details): void { query('IN
 function checkSla(): int {
     $tickets=rows("SELECT * FROM chamados WHERE status<>'resolvido' AND sla_pausado_em IS NULL AND ((sla_primeira_resposta_em<NOW() AND primeira_resposta_em IS NULL) OR sla_resolucao_em<NOW())");
     $admins=array_column(rows("SELECT id FROM usuarios WHERE perfil='admin' AND ativo=1"),'id');
-    foreach($tickets as $c) foreach(array_unique([$c['usuario_id'],$c['atendente_id'],...$admins]) as $dest) if($dest) query("INSERT IGNORE INTO notificacoes (usuario_id,chamado_id,tipo,mensagem) VALUES (?,?,'atrasado',?)",[$dest,$c['id'],mb_substr("Chamado atrasado: {$c['assunto']} (#{$c['id']}).",0,255)]);
+    foreach($tickets as $c) foreach(array_unique([$c['usuario_id'],$c['atendente_id'],...$admins]) as $dest) notify($dest,$c['id'],'atrasado',"Chamado atrasado: {$c['assunto']} (#{$c['id']}).");
     return count($tickets);
 }
 function csv(array $items): string {

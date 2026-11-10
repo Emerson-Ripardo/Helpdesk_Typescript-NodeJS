@@ -16,6 +16,8 @@ API em **PHP 8.2+ / PDO MySQL** e interface em **React + TypeScript + Vite**. O 
 
 O iniciador encontra automaticamente `C:\xampp\php\php.exe`. Para outro local, configure `PHP_BINARY` no ambiente ou no `.env`. PHP deve ter `pdo_mysql` e `mbstring`; o XAMPP desta instalação já possui essas extensões. Node.js 24+ é usado pelas ferramentas do React e pelos testes; a API e toda a lógica de negócio são executadas em PHP.
 
+Se a tarefa **Helpdesk - Servidor** do Windows já estiver atendendo na porta 3001, use `npm run dev:web` para desenvolver a interface na porta 5173. Para publicar as alterações da interface nesse servidor, execute `npm run build`.
+
 ### Usar o React compilado
 
 ```powershell
@@ -61,15 +63,16 @@ npm start
 
 - Login, sessão de 8 horas por padrão, logout, perfis e limitação de tentativas de login.
 - Chamados: abertura, pesquisa, filtros, respostas, assumir, transferir, escalonar, concluir, editar, excluir e reabrir.
-- O solicitante não pode assumir o próprio chamado, mesmo sendo técnico ou administrador. A criação não exige categoria; o padrão interno continua `Software`.
+- O solicitante não pode assumir o próprio chamado, mesmo sendo técnico ou administrador. A categoria é opcional e, quando omitida em um novo chamado, fica como `Sem categoria`.
 - **Novo chamado → Abrir vários chamados**: até 20 itens independentes por envio. É possível adicionar, duplicar e remover. O lote inteiro é revertido se algum item falhar.
 - **Agendar para uma data e horário**: na abertura individual ou em cada item do lote. Os agendados aparecem separados da fila até o horário de Brasília selecionado; o SLA parte desse horário. A disponibilidade é calculada no banco, sem tarefa externa. As telas atualizam no momento da liberação.
 - O solicitante ou administrador pode alterar ou cancelar o agendamento nos detalhes enquanto o chamado estiver em espera e sem técnico.
-- Avaliação em destaque na lista e no detalhe do chamado concluído, atualização da nota e revisão administrativa.
+- O solicitante encontra avaliações pendentes em **Meus chamados** e no menu **Avaliações**, inclusive no celular. A notificação de conclusão leva à avaliação, que aparece no topo do detalhe.
+- Fila paginada com visões de chamados sem responsável, próprios, com prazo próximo ou vencido, agendados e concluídos. Os rascunhos de abertura individual e em lote ficam na sessão da aba e são limpos após o envio.
 - SLA, notificações, histórico, pontos, ranking, demandas por setor, relatórios CSV e impressão.
 - Visual React existente, layout mobile, temas e navegação preservados.
 
-Apenas o técnico responsável pode concluir. Conclusão simultânea não duplica pontos. Demandas fixas não geram pontos. Usuários comuns acessam apenas seus próprios chamados; a equipe acessa a fila. Mudanças de senha e desativação revogam sessões.
+Apenas o técnico responsável pode concluir. Conclusão simultânea não duplica pontos. Demandas fixas não geram pontos. Usuários comuns acessam apenas seus próprios chamados; a equipe acessa a fila. Mudanças de senha, perfil e desativação revogam sessões. A desativação mantém o histórico e devolve os atendimentos e demandas em andamento às respectivas filas.
 
 ## Organização
 
@@ -119,6 +122,7 @@ As rotas foram preservadas para manter o contrato com o React. Envie `Authorizat
 | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` | Autenticação |
 | `GET /api/config` | Setores, categorias, prioridades e status |
 | `GET/POST /api/chamados` | Listar / criar chamados |
+| `GET /api/chamados/avaliacoes-pendentes?pagina=1` | Avaliações pendentes do solicitante autenticado |
 | `POST /api/chamados/lote` | Criar 1 a 20 chamados em transação; `{ chamados: [...] }` → `{ ids, total }` |
 | `GET/PUT/DELETE /api/chamados/:id` | Detalhar / editar / excluir; edição e exclusão só para admin |
 | `POST /api/chamados/:id/acoes` | Responder, assumir, resolver, transferir, escalonar, pausar SLA, avaliar, revisar ou agendar |
@@ -129,6 +133,12 @@ As rotas foram preservadas para manter o contrato com o React. Envie `Authorizat
 | `GET /api/painel`, `GET /api/ranking?ver=tecnicos`, `GET /api/ranking?ver=setores` | Indicadores e ranking |
 | `GET /api/relatorios?inicio=2026-11-01&fim=2026-11-30&formato=csv` | Relatório administrativo; sem formato, retorna JSON |
 | `POST /api/avaliacoes/revisoes/:id` | Decisão administrativa de revisão |
+
+A listagem de chamados retorna `{ items, total }` quando recebe `pagina`, com 30 itens por página. Para a equipe, `visao` pode ser `fila`, `meus`, `sla`, `agendados` ou `concluidos`. Nos relatórios e no CSV, `criterio=abertura` seleciona por data de abertura e `criterio=conclusao` seleciona por data de conclusão.
+
+Configure `SLA_WORKER_ENABLED=1` após verificar que o Agendador do Windows executa `php php/console.php sla` periodicamente. Essa opção deixa a consulta de notificações somente para leitura. O escalonamento para prioridade alta pode reduzir os prazos existentes e nunca os estende.
+
+Use uma conta de banco com privilégios de leitura e escrita restritos ao schema do Helpdesk. Execute migrações com uma conta administrativa separada. Configure `DB_TEST_USER` e `DB_TEST_PASSWORD` para testes com acesso ao banco `helpdesk_typescript_test`.
 
 A abertura aceita `agendado_para: AAAA-MM-DDTHH:mm` em Brasília. Para reagendar, envie `acao: agendar` e a nova data na rota de ações; para cancelar um agendamento pendente, envie `agendado_para: null`. Filtros da lista: `q`, `status`, `setor`, `urgencia`, `categoria`, `meus=1`, `agendados=1` ou `agendados=0`.
 

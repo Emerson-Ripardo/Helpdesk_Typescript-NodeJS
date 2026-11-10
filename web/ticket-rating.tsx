@@ -14,6 +14,9 @@ export function focusTicketRating(): void {
 export function TicketRating({ ticket }: { ticket: TicketDetail }) {
   const [score, setScore] = useState<number | null>(ticket.avaliacao?.nota ?? null);
   const descriptions = ['Muito insatisfeito', 'Insatisfeito', 'Regular', 'Satisfeito', 'Muito satisfeito'];
+  if (ticket.avaliacao?.status === 'removida') return <Card id="ticket-rating" title="Avaliação do atendimento">
+    <p className="muted">Esta avaliação foi removida após revisão.</p>
+  </Card>;
   return <Card id="ticket-rating" className="ticket-rating" title="Avalie o atendimento" subtitle="Sua opinião ajuda a melhorar os próximos atendimentos." action={<span className="rating-card-icon"><Star aria-hidden="true" /></span>}>
     {ticket.avaliacao && <p className="rating-saved">Sua avaliação: <strong>{ticket.avaliacao.nota} de 5</strong>. Você pode atualizar sua nota e seu comentário.</p>}
     <ActionForm path={`/chamados/${ticket.id}/acoes`} values={{ acao: 'avaliar' }} label={ticket.avaliacao ? 'Atualizar avaliação' : 'Enviar avaliação'} className="rating-form">

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Helpdesk;
-const TICKET_SELECT="SELECT c.*,(c.agendado_para IS NOT NULL AND c.agendado_para>NOW()) agendado,u.nome autor,t.nome atendente FROM chamados c JOIN usuarios u ON u.id=c.usuario_id LEFT JOIN usuarios t ON t.id=c.atendente_id";
+const TICKET_SELECT="SELECT c.*,(c.agendado_para IS NOT NULL AND c.agendado_para>NOW()) agendado,u.nome autor,t.nome atendente,a.status avaliacao_status FROM chamados c JOIN usuarios u ON u.id=c.usuario_id LEFT JOIN usuarios t ON t.id=c.atendente_id LEFT JOIN avaliacoes a ON a.chamado_id=c.id";
 function ticket(mixed $value,array $user,bool $lock=false): array {
     $c=first('SELECT *,(agendado_para IS NOT NULL AND agendado_para>NOW()) agendado FROM chamados WHERE id=?'.($lock?' FOR UPDATE':''),[id($value)]);
     if(!$c || ($user['perfil']==='usuario' && $c['usuario_id']!==$user['id'])) fail(404,'Chamado não encontrado.');
@@ -17,7 +17,7 @@ function deleteTicket(int $cid): void {
 function createTicket(mixed $body,array $user): int {
     if(!($body instanceof \stdClass)) fail(400,'Dados do chamado inválidos.');
     $b=get_object_vars($body); $subject=text($b['assunto'] ?? null,'Assunto',150); $description=text($b['descricao'] ?? null,'Descrição',10000);
-    $sector=choice($b['setor'] ?? $user['setor'] ?? SETORES[0],SETORES,'Setor'); $category=choice($b['categoria'] ?? 'Software',CATEGORIAS,'Categoria'); $priority=choice($b['urgencia'] ?? 'media',PRIORIDADES,'Prioridade');
+    $sector=choice($b['setor'] ?? $user['setor'] ?? SETORES[0],SETORES,'Setor'); $category=choice(($b['categoria'] ?? '')===''?'Sem categoria':$b['categoria'],CATEGORIAS,'Categoria'); $priority=choice($b['urgencia'] ?? 'media',PRIORIDADES,'Prioridade');
     $author=$user['perfil']==='admin' && !empty($b['usuario_id'])?id($b['usuario_id']):$user['id'];
     $status=$user['perfil']==='admin'?choice($b['status'] ?? 'aberto',STATUS,'Status'):'aberto';
     $tech=$user['perfil']==='admin' && !empty($b['atendente_id']) && $status!=='aberto'?id($b['atendente_id']):null;
@@ -54,6 +54,7 @@ function ticketAction(int $cid,array $b,array $user): void {
             if($actor!==$c['usuario_id'] || $user['perfil']!=='usuario') fail(403,'Somente o solicitante pode avaliar.');
             if($action==='avaliar') {
                 if($c['status']!=='resolvido') fail(409,'Conclua o chamado antes de avaliar.');
+                if(first("SELECT id FROM avaliacoes WHERE chamado_id=? AND status='removida'",[$cid])) fail(409,'Esta avaliação foi removida após revisão.');
                 $rating=$b['nota'] ?? null;
                 if((!is_int($rating) && !is_string($rating)) || !preg_match('/^[1-5]$/D',(string)$rating)) fail(400,'Escolha uma nota de 1 a 5.');
                 query('INSERT INTO avaliacoes (chamado_id,usuario_id,tecnico_id,nota,comentario) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE nota=VALUES(nota),comentario=VALUES(comentario)',[$cid,$actor,$c['atendente_id'],(int)$rating,text($b['comentario'] ?? null,'Comentário',4000,false)]);
@@ -95,7 +96,15 @@ function ticketAction(int $cid,array $b,array $user): void {
                 query('UPDATE chamados SET atendente_id=?,equipe=?,status=? WHERE id=?',[$dest,$teamName ?: null,$status,$cid]); audit($c,$actor,'transferencia',$status,$dest,$reason);
                 notify($dest,$cid,'atribuido',"Chamado #$cid transferido para você."); notify($c['usuario_id'],$cid,'transferido',"Atendimento do chamado #$cid atualizado."); break;
             case 'escalonar':
-                $reason=text($b['motivo_escalonamento'] ?? null,'Motivo'); query("UPDATE chamados SET urgencia='alta' WHERE id=?",[$cid]); audit($c,$actor,'escalonamento',$c['status'],$c['atendente_id'],$reason); break;
+                $reason=text($b['motivo_escalonamento'] ?? null,'Motivo');
+                if($c['urgencia']!=='alta') {
+                    [$hr,$hs]=sla('alta');
+                    // Escalation can shorten an existing deadline but never extend it.
+                    query("UPDATE chamados SET urgencia='alta',
+                        sla_primeira_resposta_em=IF(primeira_resposta_em IS NULL,LEAST(COALESCE(sla_primeira_resposta_em,'9999-12-31'),DATE_ADD(COALESCE(sla_pausado_em,NOW()),INTERVAL ? HOUR)),sla_primeira_resposta_em),
+                        sla_resolucao_em=LEAST(COALESCE(sla_resolucao_em,'9999-12-31'),DATE_ADD(COALESCE(sla_pausado_em,NOW()),INTERVAL ? HOUR)) WHERE id=?",[$hr,$hs,$cid]);
+                }
+                audit($c,$actor,'escalonamento',$c['status'],$c['atendente_id'],$reason); break;
             case 'pausar_sla':
                 if($user['perfil']!=='admin') fail(403,'Somente administradores podem pausar SLA.');
                 if(!$c['sla_pausado_em']) query('UPDATE chamados SET sla_pausado_em=NOW() WHERE id=?',[$cid]);
@@ -125,6 +134,14 @@ function updateTicket(int $cid,array $b,array $user): void {
     });
 }
 function ticketRoutes(string $path,string $method,array $b,array $user): void {
+    if($path==='/chamados/avaliacoes-pendentes' && $method==='GET') {
+        allow($user,'usuario');
+        $where=" WHERE c.usuario_id=? AND c.status='resolvido' AND NOT EXISTS (SELECT 1 FROM avaliacoes a WHERE a.chamado_id=c.id)";
+        $total=first('SELECT COUNT(*) total FROM chamados c'.$where,[$user['id']]);
+        $offset=(min(id($_GET['pagina'] ?? 1),100000)-1)*30;
+        $items=rows('SELECT c.id,c.assunto,c.resolvido_em,t.nome atendente FROM chamados c LEFT JOIN usuarios t ON t.id=c.atendente_id'.$where." ORDER BY c.resolvido_em DESC,c.id DESC LIMIT 30 OFFSET $offset",[$user['id']]);
+        jsonResponse(['items'=>$items,'total'=>(int)$total['total']]);
+    }
     if($path==='/chamados') {
         if($method==='GET') {
             $where=[];$params=[];
@@ -134,7 +151,47 @@ function ticketRoutes(string $path,string $method,array $b,array $user): void {
             if(($_GET['agendados'] ?? '')==='1') $where[]='c.agendado_para>NOW()';
             if(($_GET['agendados'] ?? '')==='0') $where[]='(c.agendado_para IS NULL OR c.agendado_para<=NOW())';
             if(!empty($_GET['q'])) {$where[]='(c.assunto LIKE ? OR c.descricao LIKE ?)';$q='%'.text($_GET['q'],'Busca',150).'%';array_push($params,$q,$q);}
-            jsonResponse(rows(TICKET_SELECT.($where?' WHERE '.implode(' AND ',$where):'').' ORDER BY c.criado_em DESC,c.id DESC LIMIT 500',$params));
+            $view=$_GET['visao'] ?? '';
+            $order='c.criado_em DESC,c.id DESC';
+            if($view!=='') {
+                allow($user,'atendente','admin');
+                $available="(c.agendado_para IS NULL OR c.agendado_para<=NOW())";
+                $unassigned="c.status='aberto' AND c.atendente_id IS NULL AND $available";
+                switch($view) {
+                    case 'fila':
+                        $where[]=$unassigned;
+                        $order="FIELD(c.urgencia,'alta','media','baixa'),c.criado_em,c.id";
+                        break;
+                    case 'sla':
+                        $assigned="c.status='andamento'";
+                        if($user['perfil']!=='admin') {
+                            $assigned.=' AND c.atendente_id=?';
+                            $params[]=$user['id'];
+                        }
+                        $where[]="(($unassigned) OR ($assigned))";
+                        $where[]="c.sla_pausado_em IS NULL AND ((c.primeira_resposta_em IS NULL AND c.sla_primeira_resposta_em<=DATE_ADD(NOW(),INTERVAL 4 HOUR)) OR c.sla_resolucao_em<=DATE_ADD(NOW(),INTERVAL 4 HOUR))";
+                        $order="FIELD(c.urgencia,'alta','media','baixa'),c.criado_em,c.id";
+                        break;
+                    case 'meus':
+                    case 'concluidos':
+                        $where[]='c.atendente_id=? AND c.status=?';
+                        array_push($params,$user['id'],$view==='meus'?'andamento':'resolvido');
+                        if($view==='concluidos') $order='c.resolvido_em DESC,c.id DESC';
+                        break;
+                    case 'agendados':
+                        $where[]='c.agendado_para>NOW()';
+                        $order='c.agendado_para,c.id';
+                        break;
+                    default: fail(400,'Visão de chamados inválida.');
+                }
+            }
+            $filter=$where?' WHERE '.implode(' AND ',$where):'';
+            if(isset($_GET['pagina'])) {
+                $offset=(min(id($_GET['pagina']),100000)-1)*30;
+                $total=first('SELECT COUNT(*) total FROM chamados c'.$filter,$params);
+                jsonResponse(['items'=>rows(TICKET_SELECT.$filter." ORDER BY $order LIMIT 30 OFFSET $offset",$params),'total'=>(int)$total['total']]);
+            }
+            jsonResponse(rows(TICKET_SELECT.$filter." ORDER BY $order LIMIT 500",$params));
         }
         if($method==='POST') jsonResponse(['id'=>transaction(fn()=>createTicket((object)$b,$user))],201);
     }

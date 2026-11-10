@@ -6,4 +6,5 @@ web/.vite/
 *.log
 .pnpm-store/
 database/backups/
+database/helpdesk-legado.sql
 storage/
