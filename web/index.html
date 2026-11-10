@@ -10,8 +10,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/style.css" />
   <link rel="stylesheet" href="/assets/extra.css" />
+  <link rel="stylesheet" href="/loading.css" />
 </head>
-<body><div id="root"></div><script type="module" src="/main.tsx"></script></body>
+<body>
+  <div id="root">
+    <div class="startup-screen" role="status">
+      <div class="startup-card">
+        <span class="startup-mark" aria-hidden="true">FLF</span>
+        <span class="startup-brand">Central de chamados</span>
+        <p class="startup-title">Abrindo o Helpdesk</p>
+        <p class="startup-caption">Carregando a interface de atendimento.</p>
+        <span class="startup-track" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div>
+  <noscript><style>#root { display: none; }</style><p>Ative o JavaScript no navegador para usar o Helpdesk.</p></noscript>
+  <script type="module" src="/main.tsx"></script>
+</body>
 </html>
 
 

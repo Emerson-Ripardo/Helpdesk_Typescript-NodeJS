@@ -35,7 +35,7 @@ export function BulkTicketsPage() {
     } catch (e) { setError((e as Error).message); requestAnimationFrame(() => errorRef.current?.focus()); }
     finally { setBusy(false); }
   }
-  if (!state.data) return <DataState {...state} />;
+  if (!state.data) return <DataState {...state} label="Preparando a abertura de chamados em lote…" layout="detail" />;
   if (created) return <Card className="bulk-success"><CheckCircle2 aria-hidden="true" /><h2>{created.total} {created.total === 1 ? 'chamado criado' : 'chamados criados'} com sucesso</h2><p className="muted">Cada chamado tem seu próprio número e será acompanhado individualmente.</p><div className="bulk-created-links">{created.ids.map((id, index) => <a href={`#chamado?id=${id}`} key={id}><span><b>#{id}</b> {drafts[index]?.assunto}</span><ArrowRight aria-hidden="true" /></a>)}</div><div className="form-acoes"><a className="btn" href="#chamados">Ver todos os chamados</a><button className="btn ghost" onClick={() => { setCreated(null); setDrafts([newDraft(++nextKey.current), newDraft(++nextKey.current)]); }}>Abrir outro grupo</button></div></Card>;
   return <><a className="back-link" href="#novo">← Abrir apenas um chamado</a><div className="bulk-intro"><ListPlus aria-hidden="true" /><div><strong>Vários chamados, um só envio</strong><p>Preencha até 20 chamados. Cada um pode ter setor e prioridade diferentes.</p></div></div><form onSubmit={submit}>
     <fieldset disabled={busy} className="bulk-fieldset"><legend className="sr-only">Cadastro de vários chamados</legend>

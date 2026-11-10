@@ -3,6 +3,7 @@ import { ArrowRight, Bell, ChartNoAxesCombined, CircleUserRound, Eye, EyeOff, He
 import { api, getToken, navigate, setToken } from './api';
 import { BulkTicketsPage } from './bulk-tickets';
 import { AppContext, useRoute } from './state';
+import { BootLoading } from './loading';
 import { Empty, Field, initials, labels } from './components';
 import { DashboardPage, NewTicketPage, QueuePage, TicketPage, TicketsPage } from './pages';
 import { DemandsPage, NotificationsPage, RankingPage, ReportsPage, UsersPage } from './admin-pages';
@@ -47,7 +48,7 @@ export default function App() {
   function toggleTheme() { const value = theme === 'dark' ? 'light' : 'dark'; setTheme(value); document.documentElement.dataset.theme = value; try { localStorage.setItem('tema', value); } catch { /* Theme still works without storage. */ } }
   async function logout() { try { await api('/auth/logout', 'POST'); setToken(''); updateToken(''); setUser(null); setConfig(null); setNotices([]); } catch (e) { notify((e as Error).message); } }
   if (!token) return <><Login theme={theme} toggle={toggleTheme} onLogin={(value, u) => { setToken(value); updateToken(value); setUser(u); navigate(home(u.perfil)); }} /><div className={`notice ${message ? 'visible' : ''}`} role="status" aria-live="polite">{message}</div></>;
-  if (!user || !config) return <div className="boot-state">{error ? <><p role="alert">{error}</p><button className="btn" onClick={refresh}>Tentar novamente</button><button className="btn ghost" onClick={() => { setToken(''); updateToken(''); }}>Voltar ao login</button></> : <><span className="loader" /><p>Preparando seu Helpdesk…</p></>}</div>;
+  if (!user || !config) return error ? <div className="boot-state"><p role="alert">{error}</p><button className="btn" onClick={refresh}>Tentar novamente</button><button className="btn ghost" onClick={() => { setToken(''); updateToken(''); }}>Voltar ao login</button></div> : <BootLoading />;
   let page: ReactNode;
   const team = user.perfil !== 'usuario'; const admin = user.perfil === 'admin';
   switch (route.page) {

@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { Config, Route, User } from './types';
+import { PageLoading, type LoadingLayout } from './loading';
 export interface AppState { user: User; config: Config; revision: number; refresh: () => void; notify: (message: string) => void; }
 export const AppContext = createContext<AppState | null>(null);
 export function useApp(): AppState { const value = useContext(AppContext); if (!value) throw new Error('Aplicação não inicializada.'); return value; }
@@ -22,7 +23,7 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: strin
   }, [key, retry]);
   return { data, error, reload: () => setRetry(v => v + 1) };
 }
-export function DataState({ error, reload, children }: { error: string; reload: () => void; children?: ReactNode }) {
+export function DataState({ error, reload, label, layout = 'list' }: { error: string; reload: () => void; label: string; layout?: LoadingLayout }) {
   if (error) return <section className="card empty-state"><h2>Não foi possível carregar</h2><p role="alert">{error}</p><button className="btn" onClick={reload}>Tentar novamente</button></section>;
-  return <div className="loading-state" role="status"><span className="loader" />{children ?? 'Carregando…'}</div>;
+  return <PageLoading label={label} layout={layout} />;
 }

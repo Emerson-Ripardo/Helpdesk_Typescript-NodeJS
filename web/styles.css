@@ -115,9 +115,7 @@ details[open] > summary { margin-bottom: 8px; }
 .empty-state small { max-width: 320px; font-size: 12px; }
 .empty-icon { display: grid; place-items: center; width: 48px; height: 48px; background: var(--tint); color: var(--primary); border-radius: 16px; margin-bottom: 5px; }
 .empty-icon svg { width: 24px; height: 24px; }
-.loading-state, .boot-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 240px; color: var(--mute); }
-.boot-state { min-height: 100dvh; padding: 24px; text-align: center; }
-.loader { display: inline-block; height: 25px; width: 25px; border: 3px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+.boot-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 100dvh; padding: 24px; color: var(--mute); text-align: center; }
 .spin { animation: spin 1s linear infinite; }
 .notice { display: none; position: fixed; z-index: 100; top: 20px; right: 20px; max-width: min(400px, calc(100vw - 32px)); padding: 14px 20px; border-radius: 12px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-up); font-size: 13px; }
 .notice.visible { display: block; }
