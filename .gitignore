@@ -8,3 +8,5 @@ web/.vite/
 database/backups/
 database/helpdesk-legado.sql
 storage/
+__pycache__/
+.venv/

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { phpBinary } from '../scripts/php.mjs';
+import { pythonBinary } from '../scripts/python.mjs';
 import bcrypt from 'bcryptjs';
 
 // Always isolated from DB_NAME in the user's .env. Existing Helpdesk data is never used.
@@ -16,7 +16,7 @@ if(process.env.DB_TEST_USER) {
 }
 
 const {default:db,rows,run}=await import('./support/database.ts');
-async function setup() { const result=spawnSync(phpBinary,['php/console.php','setup'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},encoding:'utf8',windowsHide:true}); assert.equal(result.status,0,result.stderr || result.stdout); }
+async function setup() { const result=spawnSync(pythonBinary,['-m','server.console','setup'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},encoding:'utf8',windowsHide:true}); assert.equal(result.status,0,result.stderr || result.stdout); }
 type Json=Record<string,any>;
 test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
   await setup();await setup(); // idempotence
@@ -25,18 +25,18 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
   for(const perfil of ['admin','atendente','atendente','usuario','usuario']){
     const uid=(await run('INSERT INTO usuarios (nome,email,senha_hash,perfil,setor) VALUES (?,?,?,?,?)',[`Teste ${suffix} ${ids.length}`,`${suffix}-${ids.length}@teste.local`,hash,perfil,'Suporte de T.I'])).insertId;ids.push(uid);
   }
-  async function startPhp() {
+  async function startServer() {
     const reservation=createServer().listen(0,'127.0.0.1');await once(reservation,'listening');const address=reservation.address();assert.ok(address&&typeof address==='object');const port=address.port;await new Promise<void>(done=>reservation.close(()=>done()));
-    const server=spawn(phpBinary,['-d','display_errors=0','-d','display_startup_errors=0','-S',`127.0.0.1:${port}`,'-t','public','public/router.php'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test'},stdio:['ignore','ignore','pipe'],windowsHide:true});
+    const server=spawn(pythonBinary,['-m','server.app'],{env:{...process.env,DB_NAME:'helpdesk_typescript_test',HOST:'127.0.0.1',PORT:String(port),PYTHONUTF8:'1'},stdio:['ignore','ignore','pipe'],windowsHide:true});
     let serverLog='';server.stderr.on('data',data=>{serverLog+=data;});const base=`http://127.0.0.1:${port}`;
     let ready=false;for(let attempt=0;attempt<80;attempt++){try {if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{} if(server.exitCode!==null)break;await delay(50);}
     if(!ready)server.kill();assert.ok(ready,serverLog);return {server,base};
   }
-  const firstServer=await startPhp();let secondServer;
-  try {secondServer=await startPhp();} catch(error){firstServer.server.kill();throw error;}
+  const firstServer=await startServer();let secondServer;
+  try {secondServer=await startServer();} catch(error){firstServer.server.kill();throw error;}
   const servers=[firstServer,secondServer];const base=firstServer.base;let nextServer=0;
   async function request(path:string,method='GET',body?:Json,role=0){
-    // Alternate independent PHP processes to exercise DB locks and shared sessions.
+    // Alternate independent Python processes to exercise DB locks and shared sessions.
     const response=await fetch(servers[nextServer++ % servers.length]!.base+'/api'+path,{method,headers:{...(tokens[role]?{Authorization:`Bearer ${tokens[role]}`}:{ }),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
     const result=response.status===204?null:await response.json() as Json;return {status:response.status,data:result as Json};
   }
@@ -44,8 +44,8 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
   try{
     await t.test('página web, saúde, login, sessão e bloqueios por perfil',async()=>{
       assert.equal((await fetch(base)).status,200);assert.equal((await request('/health')).status,200);
-      assert.equal((await request('/health')).data.backend,'PHP');
-      for(const path of ['/.env','/php/bootstrap.php','/database/schema.sql','/storage/login/test.json']) assert.equal((await fetch(base+path)).status,404);
+      assert.equal((await request('/health')).data.backend,'Python');
+      for(const path of ['/.env','/server/core.py','/database/schema.sql','/storage/login/test.json']) assert.equal((await fetch(base+path)).status,404);
       for(const body of ['{','[]','null']) assert.equal((await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body})).status,400);
       assert.equal((await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:'x'.repeat(262145)})})).status,413);
       assert.equal((await request('/chamados')).status,401);
@@ -215,7 +215,7 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
       assert.ok(!(await request('/chamados?visao=sla&pagina=1','GET',undefined,1)).data.items.some((item:Json)=>item.id===cid));
       assert.ok(!(await request('/notificacoes','GET',undefined,3)).data.some((x:Json)=>x.chamado_id===cid&&x.tipo==='atrasado'));
       for(let attempt=0;attempt<2;attempt++) {
-        const check=spawnSync(phpBinary,['php/console.php','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
+        const check=spawnSync(pythonBinary,['-m','server.console','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
         assert.equal(check.status,0,check.stderr);
       }
       const n=(await request('/notificacoes','GET',undefined,3)).data;assert.ok(n.some((x:Json)=>x.chamado_id===cid&&x.tipo==='atrasado'));
@@ -247,7 +247,7 @@ test('fluxos reais HTTP + MariaDB (banco helpdesk_typescript_test)',async t=>{
         assert.equal(hidden?.lida_em,null);
 
         await run('UPDATE chamados SET sla_resolucao_em=DATE_SUB(NOW(),INTERVAL 1 HOUR) WHERE id=?',[ticketId]);
-        const check=spawnSync(phpBinary,['php/console.php','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
+        const check=spawnSync(pythonBinary,['-m','server.console','sla'],{env:process.env,encoding:'utf8',windowsHide:true});
         assert.equal(check.status,0,check.stderr);
         const late=await rows<{ usuario_id:number }>("SELECT usuario_id FROM notificacoes WHERE chamado_id=? AND tipo='atrasado'",[ticketId]);
         assert.deepEqual(late.map(notice=>notice.usuario_id).sort(),[ids[0],ids[3]].sort());

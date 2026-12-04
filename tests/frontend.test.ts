@@ -19,7 +19,7 @@ test('Vite carrega o módulo api.ts e encaminha somente as rotas da API', async 
     const address = vite.httpServer!.address(); assert.ok(address && typeof address === 'object');
     const base = `http://127.0.0.1:${address.port}`;
     const module = await fetch(`${base}/api.ts`);
-    assert.equal(module.status, 200, 'O módulo do React não pode ser encaminhado ao PHP.');
+    assert.equal(module.status, 200, 'O módulo do React não pode ser encaminhado ao Python.');
     assert.match(module.headers.get('content-type') ?? '', /javascript/);
     assert.match(await module.text(), /export/);
     const api = await fetch(`${base}/api/health`);

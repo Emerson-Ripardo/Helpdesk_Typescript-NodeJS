@@ -1,63 +1,25 @@
-# Helpdesk com PHP e React
+# Helpdesk com Python e React
 
-API em **PHP 8.2+ / PDO MySQL** e interface em **React + TypeScript + Vite**. O banco original `helpdesk`, as contas, senhas, sessões e chamados existentes continuam em uso. O projeto PHP antigo em `C:\xampp\htdocs\Helpdesk` permanece separado.
+API em **Python 3.10+ (Flask + PyMySQL)** e interface em **React + TypeScript + Vite** (a mesma de antes). O banco `helpdesk`, as contas, senhas, sessões e chamados existentes continuam em uso.
 
-## Iniciar neste computador
+## Instalação (Windows, com MySQL do XAMPP)
 
-1. No XAMPP, inicie **MySQL**.
-2. Abra o PowerShell e execute:
-
-   ```powershell
-   cd C:\Users\Servidor\helpdesk-backend
-   npm run dev
-   ```
-
-3. Acesse **http://localhost:5173**. O comando inicia PHP na porta **3001** e Vite na porta **5173**. Mantenha o terminal aberto; `Ctrl+C` encerra os serviços.
-
-O iniciador encontra automaticamente `C:\xampp\php\php.exe`. Para outro local, configure `PHP_BINARY` no ambiente ou no `.env`. PHP deve ter `pdo_mysql` e `mbstring`; o XAMPP desta instalação já possui essas extensões. Node.js 24+ é usado pelas ferramentas do React e pelos testes; a API e toda a lógica de negócio são executadas em PHP.
-
-Se a tarefa **Helpdesk - Servidor** do Windows já estiver atendendo na porta 3001, use `npm run dev:web` para desenvolver a interface na porta 5173. Para publicar as alterações da interface nesse servidor, execute `npm run build`.
-
-### Usar o React compilado
+Requisitos: Python 3.10+, Node.js 24+ (só para o front e os testes) e MySQL/MariaDB.
 
 ```powershell
-npm run build
-npm start
-```
-
-Acesse **http://localhost:3001**. Para servir a versão compilada sem Node.js em execução, utilize diretamente o PHP:
-
-```powershell
-cd C:\Users\Servidor\helpdesk-backend
-& 'C:\xampp\php\php.exe' -d display_errors=0 -d display_startup_errors=0 -S 0.0.0.0:3001 -t public public/router.php
-```
-
-`npm start` é apenas um atalho que inicia esse processo PHP. `npm run build:web` atualiza o React compilado em `dist-web/`. O servidor PHP é para desenvolvimento e testes locais; para hospedar, use Apache/Nginx com PHP e a pasta pública descrita abaixo.
-
-### Celular e outros computadores
-
-Na mesma rede, acesse `http://IP-DO-SERVIDOR:5173` durante o desenvolvimento ou `http://IP-DO-SERVIDOR:3001` com o React compilado. Consulte o IPv4 do adaptador conectado usando `ipconfig`; não use `localhost` no outro dispositivo. Se o Windows solicitar acesso de rede para PHP/Node, permita na rede local utilizada. Redes com isolamento entre dispositivos podem bloquear a conexão.
-
-## Banco de dados
-
-O `.env` configura `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT` e `SESSION_HOURS`. O banco padrão é **helpdesk**, compartilhado com o sistema original. A conexão está em **php/bootstrap.php**, na função `db()`; todas as consultas usam PDO e parâmetros preparados. Datas e horários seguem Brasília.
-
-**Não é necessário executar instalação ou seed para usar o banco existente.** A troca de linguagem não exige recriar nem copiar o banco. Senhas bcrypt PHP (`$2y$`) e Node (`$2b$`) são compatíveis com `password_verify`; os tokens existentes continuam válidos na tabela `sessoes`.
-
-Para conferir a conexão: **http://localhost:3001/banco** ou **http://localhost:3001/api/health**. A resposta identifica `backend: PHP`.
-
-### Instalação em outro ambiente
-
-```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
 npm ci
-Copy-Item .env.example .env  # apenas quando .env ainda não existir
-# Edite .env conforme o MySQL desse ambiente.
-npm run db:setup
-npm run build
-npm start
+Copy-Item .env.example .env   # ajuste o acesso ao MySQL
+npm run db:setup              # pode ser repetido; não redefine senhas
+npm run dev                   # API na porta 3001 e interface em http://localhost:5173
 ```
 
-`db:setup` cria tabelas e campos ausentes e pode ser repetido. Não redefine senhas existentes. `db:agendamento` prepara somente o campo de agendamento em uma instalação anterior. Para dados de demonstração, escolha **outro banco**, como `helpdesk_demo`, e use `npm run db:seed`. O seed recusa o banco original `helpdesk`.
+Faça um backup do banco antes do primeiro uso. Se o servidor PHP antigo estiver na porta 3001, encerre-o antes.
+
+Para servir a versão compilada: `npm run build` e `npm start`, em http://localhost:3001. Sem Node em execução: `.venv\Scripts\python -m server.app`.
+
+O servidor é o Waitress. A proteção contra tentativas de login fica na memória do processo, portanto execute uma única instância; ela é zerada ao reiniciar. Para dados de demonstração, use outro banco em `DB_NAME` e `npm run db:seed`.
 
 ## Recursos preservados
 
@@ -78,39 +40,24 @@ Apenas o técnico responsável pode concluir. Conclusão simultânea não duplic
 
 | Arquivo/pasta | Responsabilidade |
 | --- | --- |
-| `public/router.php` | Entrada HTTP, roteamento, JSON, erros e entrega dos arquivos React |
-| `php/bootstrap.php` | Configuração, conexão PDO, autenticação, validações, SLA, auditoria, notificações e CSV |
-| `php/auth.php` | Login, consulta de sessão e logout |
-| `php/chamados.php` | Chamados, ações, abertura em grupo e agendamento |
-| `php/usuarios.php` | Gestão administrativa de usuários |
-| `php/demandas.php` | Demandas fixas por setor |
-| `php/operacoes.php` | Painel, notificações, ranking, relatórios e revisões |
-| `php/console.php` | Instalação, migração de agendamento e verificação de SLA |
+| `server/app.py` | Entrada HTTP, roteamento, JSON, erros e arquivos do React |
+| `server/core.py` | Configuração, banco, autenticação, validações, SLA, auditoria, notificações e CSV |
+| `server/auth.py` | Login, sessão e logout |
+| `server/tickets.py` | Chamados, ações, lote e agendamento |
+| `server/users.py` | Gestão de usuários |
+| `server/demands.py` | Demandas fixas |
+| `server/operations.py` | Painel, notificações, ranking, relatórios e revisões |
+| `server/console.py` | Instalação do banco, migração e verificação de SLA |
 | `web/` | Frontend React e TypeScript |
-| `scripts/` | Atalhos para iniciar PHP e conferir sintaxe |
-| `tests/php-unit.php` | Testes de regras em PHP, sem banco |
-| `tests/integration.test.ts` | Testes HTTP da API PHP em banco separado |
-| `tests/support/database.ts` | Acesso ao banco somente para preparar e limpar os testes |
-| `storage/login/` | Controle de tentativas de login, fora da pasta pública |
-| `database/backups/` | Backups locais, ignorados pelo Git |
-
-O backend Node/Express foi retirado do código ativo. Uma cópia anterior dos fontes, testes e documentação está preservada em `database/backups/backend-node-antes-php-20261103-133033.zip`. Não é necessária para executar o PHP.
 
 ## Testes
 
 ```powershell
+npm test                  # regras e rotas sem banco
 npm run typecheck
-npm test
-npm run test:integration
 npm run test:web
+npm run test:integration  # exige MySQL; usa o banco helpdesk_typescript_test
 ```
-
-- `typecheck`: tipos do React e da configuração Vite.
-- `npm test`: sintaxe PHP e testes de validação, UTF-8, SLA, pontos, datas, CSV, bcrypt e tokens.
-- `test:integration`: compila o React, prepara o banco isolado e testa 18 fluxos reais contra o servidor **PHP**, incluindo autorização, agendamento, lote transacional, concorrência, avaliações, pontos, relatórios, usuários e logout.
-- `test:web`: confirma que o Vite carrega `web/api.ts` e encaminha somente as rotas reais `/api` para o backend.
-
-A integração força **helpdesk_typescript_test** independentemente do `.env`, mantendo o mesmo nome do ambiente de testes anterior. O banco original não é usado por esses testes. `mysql2` e `bcryptjs` são dependências **de desenvolvimento**, usadas apenas para os registros de teste; a aplicação PHP não utiliza essas bibliotecas.
 
 ## API
 
@@ -136,14 +83,8 @@ As rotas foram preservadas para manter o contrato com o React. Envie `Authorizat
 
 A listagem de chamados retorna `{ items, total }` quando recebe `pagina`, com 30 itens por página. Para a equipe, `visao` pode ser `fila`, `meus`, `sla`, `agendados` ou `concluidos`. Nos relatórios e no CSV, `criterio=abertura` seleciona por data de abertura e `criterio=conclusao` seleciona por data de conclusão.
 
-Configure `SLA_WORKER_ENABLED=1` após verificar que o Agendador do Windows executa `php php/console.php sla` periodicamente. Essa opção deixa a consulta de notificações somente para leitura. O escalonamento para prioridade alta pode reduzir os prazos existentes e nunca os estende.
+Configure `SLA_WORKER_ENABLED=1` após verificar que o Agendador do Windows executa `python -m server.console sla` periodicamente. Essa opção deixa a consulta de notificações somente para leitura. O escalonamento para prioridade alta pode reduzir os prazos existentes e nunca os estende.
 
 Use uma conta de banco com privilégios de leitura e escrita restritos ao schema do Helpdesk. Execute migrações com uma conta administrativa separada. Configure `DB_TEST_USER` e `DB_TEST_PASSWORD` para testes com acesso ao banco `helpdesk_typescript_test`.
 
 A abertura aceita `agendado_para: AAAA-MM-DDTHH:mm` em Brasília. Para reagendar, envie `acao: agendar` e a nova data na rota de ações; para cancelar um agendamento pendente, envie `agendado_para: null`. Filtros da lista: `q`, `status`, `setor`, `urgencia`, `categoria`, `meus=1`, `agendados=1` ou `agendados=0`.
-
-## Apache / hospedagem PHP
-
-Compile o React e configure a raiz pública do site no Apache como **C:/Users/Servidor/helpdesk-backend/public**, com `mod_rewrite` e `AllowOverride All`. O `.htaccess` encaminha as requisições para `router.php`, que entrega somente os recursos permitidos e as rotas da API. A raiz do projeto, `.env`, SQL, código PHP e backups não devem ficar expostos como arquivos estáticos. Mantenha `php/`, `dist-web/`, `public/` e `.env` nas posições relativas atuais.
-
-O site deve ser servido na raiz do endereço (por exemplo, um VirtualHost dedicado), pois o React utiliza `/api` e `/assets`. Não foi alterada a configuração do Apache nem o projeto PHP original. A configuração de desenvolvimento continua funcionando sem Apache.
