@@ -550,3 +550,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .cancel-schedule { margin-top: 12px; }
 .scheduled-chip { background: #e8e9ff; color: #41339b; }
 .schedule-date { display: block; margin-top: 6px; font-size: 11px; }
+
+/* Alterna entre o sistema de chamados e o controle de equipamentos. */
+.system-switch { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; text-align: center; }
