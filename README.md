@@ -2,6 +2,8 @@
 
 API em **Python 3.10+ (Flask + PyMySQL)** e interface em **React + TypeScript + Vite** (a mesma de antes). O banco `helpdesk`, as contas, senhas, sessões e chamados existentes continuam em uso.
 
+Inclui também o **controle de equipamentos**. Documentação completa (instalação, manual, regras, API e limitações): [docs/DOCUMENTACAO.md](docs/DOCUMENTACAO.md).
+
 ## Instalação (Windows, com MySQL do XAMPP)
 
 Requisitos: Python 3.10+, Node.js 24+ (só para o front e os testes) e MySQL/MariaDB.
