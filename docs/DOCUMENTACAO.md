@@ -251,7 +251,7 @@ erDiagram
 - Excluir uma unidade também exclui os setores dela. Exclusões são lógicas: o histórico é mantido.
 - Criar uma unidade ou um setor com o nome de um excluído reativa o registro antigo.
 - Inativar um equipamento não apaga o histórico.
-- Marca, número de série e categorias são gravados em letras minúsculas.
+- No cadastro, marca e número de série são gravados em minúsculas (na edição, ficam como digitados). Categorias são sempre gravadas em minúsculas.
 
 **Cadastros iniciais** (criados apenas em banco sem cadastros): categorias computador, notebook, monitor, acessório, impressora, rede, áudio e vídeo e projetor; unidade "Faculdade Luciano Feijão" com os dez setores dos chamados.
 
