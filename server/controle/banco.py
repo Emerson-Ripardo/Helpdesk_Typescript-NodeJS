@@ -1,6 +1,8 @@
 import os
 import sqlite3
 
+from ..core import SETORES
+
 # Caminho absoluto do banco: funciona de qualquer pasta em que o Flask for iniciado
 # (antes dependia da pasta atual e do "Database_Controle.db" com D maiúsculo, que só
 # encontrava o arquivo no Windows).
@@ -81,6 +83,24 @@ CREATE TABLE IF NOT EXISTS emprestimos (
 """
 
 
+# Cadastros iniciais. Podem ser renomeados ou excluídos na tela "Cadastros".
+CATEGORIAS_INICIAIS = ["computador", "notebook", "monitor", "acessório", "impressora",
+                       "rede", "áudio e vídeo", "projetor"]
+UNIDADE_INICIAL = "Faculdade Luciano Feijão"
+
+
+def _cadastros_iniciais(conexao):
+    """Preenche só o que nunca foi cadastrado (excluídos contam, para não voltarem)."""
+    with conexao:
+        if not conexao.execute("SELECT 1 FROM categorias WHERE id_categoria != 1").fetchone():
+            conexao.executemany("INSERT INTO categorias (categoria) VALUES (?)",
+                                [(nome,) for nome in CATEGORIAS_INICIAIS])
+        if not conexao.execute("SELECT 1 FROM unidades").fetchone():
+            unidade = conexao.execute("INSERT INTO unidades (nome_unidade) VALUES (?)", (UNIDADE_INICIAL,)).lastrowid
+            conexao.executemany("INSERT INTO setores (nome_setor, id_unidade) VALUES (?, ?)",
+                                [(nome, unidade) for nome in SETORES])
+
+
 def iniciar_banco():
     """Prepara o esquema e aplica migrações idempotentes sem perder registros.
 
@@ -147,6 +167,7 @@ def iniciar_banco():
 
     _migrar_origem_para_chave_estrangeira(conexao)
     _migrar_localizacao_atual_para_chave_estrangeira(conexao)
+    _cadastros_iniciais(conexao)
     conexao.close()
 
 

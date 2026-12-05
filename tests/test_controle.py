@@ -400,6 +400,25 @@ class TestIntegracao(BaseAPI):
             codigos = list(grupo.map(lambda _: app.test_client().get("/api/controle/categorias", headers=cabecalho).status_code, range(40)))
         self.assertEqual(set(codigos), {200})
 
+    def test_cadastros_iniciais_permitem_cadastrar(self):
+        adm = self.admin()
+        def itens(rota):
+            return self.req("get", f"/api/controle/{rota}", adm).get_json()["itens"]
+        categorias = {c["nome"]: c["id"] for c in itens("categorias")}
+        self.assertTrue({"computador", "acessório", "notebook"} <= set(categorias))
+        unidade = next(u for u in itens("unidades") if u["nome"] == "Faculdade Luciano Feijão")
+        setores = [s for s in itens("setores") if s["id_unidade"] == unidade["id"]]
+        self.assertEqual(len(setores), len(core.SETORES))
+        r = self.req("post", "/api/controle/equipamentos", adm, {
+            "categoria": categorias["computador"], "marca": "Dell", "num_serie": "INI-1",
+            "unidade_origem": unidade["id"], "setor_origem": setores[0]["id"]})
+        self.assertEqual(r.status_code, 201, r.get_json())
+        # excluir e reiniciar não traz o item de volta
+        self.assertEqual(self.req("delete", f"/api/controle/categorias/{categorias['projetor']}", adm).status_code, 200)
+        banco.iniciar_banco()
+        self.assertNotIn("projetor", [c["nome"] for c in itens("categorias")])
+        self.assertEqual(len(itens("unidades")), 1)
+
     def test_banco_existente_mantem_historico(self):
         tecnico = pessoa("antigo@teste.com", "atendente", "Antigo")
         self.req("get", "/api/controle/categorias", self.admin())

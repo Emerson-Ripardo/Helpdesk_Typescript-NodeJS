@@ -45,6 +45,8 @@ Integra o FLF Controle API (`victorwallace231/Controle-API`) ao Helpdesk: um ser
 - Rotas em `/api/controle/...` (por exemplo `/api/controle/equipamentos`), com o token de sessão do Helpdesk. Erros no formato `{"mensagem": "..."}`.
 - Os dados de equipamentos ficam em **SQLite**, separados do MySQL: `data/database_controle.db` (ou o caminho em `CONTROLE_DB`).
 
+Em um banco sem cadastros, o sistema cria as categorias computador, notebook, monitor, acessório, impressora, rede, áudio e vídeo e projetor, além da unidade "Faculdade Luciano Feijão" com os mesmos setores dos chamados. Ajuste na tela **Cadastros**.
+
 **Para manter os dados atuais:** com o servidor parado, copie o seu `database_controle.db` para a pasta `data/` antes de iniciar, e guarde uma cópia de segurança. Sem o arquivo, um banco vazio é criado. Contas com o mesmo e-mail são vinculadas e o histórico é preservado. Inclua esse arquivo nos backups.
 
 **O que deixou de existir:** login JWT, cadastro público, recuperação de senha e gestão de usuários do Controle (use as contas do Helpdesk). Sistemas externos que usavam a API antiga precisam ser adaptados. O cadastro e a escolha de ícones não têm tela.
