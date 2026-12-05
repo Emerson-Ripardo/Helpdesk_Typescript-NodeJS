@@ -10,3 +10,4 @@ database/helpdesk-legado.sql
 storage/
 __pycache__/
 .venv/
+data/

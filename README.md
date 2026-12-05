@@ -36,6 +36,19 @@ O servidor é o Waitress. A proteção contra tentativas de login fica na memór
 
 Apenas o técnico responsável pode concluir. Conclusão simultânea não duplica pontos. Demandas fixas não geram pontos. Usuários comuns acessam apenas seus próprios chamados; a equipe acessa a fila. Mudanças de senha, perfil e desativação revogam sessões. A desativação mantém o histórico e devolve os atendimentos e demandas em andamento às respectivas filas.
 
+## Controle de equipamentos (periféricos)
+
+Integra o FLF Controle API (`victorwallace231/Controle-API`) ao Helpdesk: um servidor Python e um único login.
+
+- Telas **Equipamentos**, **Movimentações** e **Cadastros**, para técnicos e administradores. Solicitantes não têm acesso.
+- Técnico equivale ao antigo perfil `gestor`; administrador continua `admin`.
+- Rotas em `/api/controle/...` (por exemplo `/api/controle/equipamentos`), com o token de sessão do Helpdesk. Erros no formato `{"mensagem": "..."}`.
+- Os dados de equipamentos ficam em **SQLite**, separados do MySQL: `data/database_controle.db` (ou o caminho em `CONTROLE_DB`).
+
+**Para manter os dados atuais:** com o servidor parado, copie o seu `database_controle.db` para a pasta `data/` antes de iniciar, e guarde uma cópia de segurança. Sem o arquivo, um banco vazio é criado. Contas com o mesmo e-mail são vinculadas e o histórico é preservado. Inclua esse arquivo nos backups.
+
+**O que deixou de existir:** login JWT, cadastro público, recuperação de senha e gestão de usuários do Controle (use as contas do Helpdesk). Sistemas externos que usavam a API antiga precisam ser adaptados. O cadastro e a escolha de ícones não têm tela.
+
 ## Organização
 
 | Arquivo/pasta | Responsabilidade |
@@ -47,6 +60,7 @@ Apenas o técnico responsável pode concluir. Conclusão simultânea não duplic
 | `server/users.py` | Gestão de usuários |
 | `server/demands.py` | Demandas fixas |
 | `server/operations.py` | Painel, notificações, ranking, relatórios e revisões |
+| `server/controle/` | Controle de equipamentos (SQLite) |
 | `server/console.py` | Instalação do banco, migração e verificação de SLA |
 | `web/` | Frontend React e TypeScript |
 

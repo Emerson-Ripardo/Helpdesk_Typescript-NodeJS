@@ -7,6 +7,7 @@ from flask import Flask, Response, request
 from werkzeug.exceptions import HTTPException
 
 from .auth import auth_routes
+from .controle import bp as controle_bp
 from .core import (CATEGORIAS, PRIORIDADES, ROOT, SETORES, STATUS, HttpError, authenticate, close_db, fail,
                    first)
 from .demands import demand_routes
@@ -104,6 +105,10 @@ def create_app():
     app = Flask(__name__, static_folder=None)
     app.url_map.merge_slashes = False
     app.teardown_appcontext(close_db)
+    app.json.ensure_ascii = False
+    app.json.sort_keys = False
+    app.url_map.strict_slashes = False
+    app.register_blueprint(controle_bp)
 
     def entry(subpath=''):
         path = request.path.rstrip('/') or '/'

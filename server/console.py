@@ -4,6 +4,7 @@ import re
 import sys
 
 from .app import create_app
+from .controle import preparar_banco
 from .core import ROOT, check_sla, connect, db_name, first, hash_password, query
 
 
@@ -65,6 +66,8 @@ def main(argv):
     with create_app().app_context():
         if command == 'setup':
             setup('--seed' in argv)
+            preparar_banco()
+            print('Banco de equipamentos (SQLite) preparado.')
         elif command == 'agendamento':
             if not first("SHOW COLUMNS FROM chamados LIKE 'agendado_para'"):
                 query('ALTER TABLE chamados ADD COLUMN agendado_para DATETIME NULL DEFAULT NULL,ADD INDEX idx_chamados_agendamento (agendado_para)')
